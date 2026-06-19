@@ -1,0 +1,24 @@
+# 사용자 데이터 (키트가 자동 생성) / User data (auto-created by the kit)
+my-workers/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+
+# 백업 / Backups
+_backup/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# 임시 빌드 산출물 / Temp build artifacts
+_*.html
+_*.png
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
