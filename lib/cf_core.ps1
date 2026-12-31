@@ -1,0 +1,184 @@
+﻿# =====================================================
+#  Cloudflare 키트 공용 로직 (대시보드 · 검은 창 메뉴가 함께 씁니다)
+#  인코딩: UTF-8 (BOM)
+# =====================================================
+
+$script:KitMinNode = [version]'22.19.0'
+# 작업 폴더에 같은 이름의 실행 파일이 있어도 그것을 실행하지 않게 합니다.
+$env:NoDefaultCurrentDirectoryInExePath = '1'
+# 키트를 거쳐 실행할 때는 사용 정보 전송을 끕니다.
+$env:WRANGLER_SEND_METRICS = 'false'
+
+# 방금 설치한 도구가 보이도록 PATH 를 다시 읽습니다. 지금 PATH 가 항상 먼저입니다.
+function Get-KitFreshPath {
+    $parts = @($env:Path -split ';')
+    foreach ($scope in 'User', 'Machine') {
+        $parts += @([Environment]::ExpandEnvironmentVariables([string][Environment]::GetEnvironmentVariable('Path', $scope)) -split ';')
+    }
+    if ($env:APPDATA) { $parts += (Join-Path $env:APPDATA 'npm') }
+    $seen = New-Object System.Collections.Generic.HashSet[string]([StringComparer]::OrdinalIgnoreCase)
+    return (@($parts | Where-Object { $_ -and $seen.Add($_) }) -join ';')
+}
+
+# PATH 의 절대 경로 폴더에서만 찾습니다(현재 폴더·상대 경로는 보지 않습니다).
+function Find-KitFile([string]$name) {
+    foreach ($d in ($env:Path -split ';')) {
+        $d = $d.Trim().Trim('"')
+        if ($d -notmatch '^([A-Za-z]:\\|\\\\)') { continue }
+        $p = Join-Path $d $name
+        if (Test-Path -LiteralPath $p -PathType Leaf) { return $p }
+    }
+    return $null
+}
+
+function Get-KitNode {
+    $exe = Find-KitFile 'node.exe'
+    if (-not $exe) { return @{ path = $null; version = $null; ok = $false } }
+    $text = ''
+    try { $text = [string](& $exe -v) } catch {}
+    $ok = $false
+    $ver = $null
+    if ($text -match '^v(\d+\.\d+\.\d+)') { $ver = $Matches[1]; $ok = ([version]$ver -ge $script:KitMinNode) }
+    return @{ path = $exe; version = $ver; ok = $ok }
+}
+
+# npm 전역 설치된 도구의 진입 파일을 찾습니다. cmd 껍데기를 거치지 않고 node 로 직접 실행하기 위해서입니다.
+function Find-KitJs([string]$cmdName, [string]$relative) {
+    $cmd = Find-KitFile $cmdName
+    $dirs = @()
+    if ($cmd) { $dirs += (Split-Path -Parent $cmd) }
+    $node = Find-KitFile 'node.exe'
+    if ($node) { $dirs += (Split-Path -Parent $node) }
+    foreach ($d in $dirs) {
+        $js = Join-Path $d $relative
+        if (Test-Path -LiteralPath $js -PathType Leaf) { return $js }
+    }
+    return $null
+}
+
+function Get-KitWrangler {
+    $js = Find-KitJs 'wrangler.cmd' 'node_modules\wrangler\bin\wrangler.js'
+    if (-not $js) { return $null }
+    $pkgDir = Split-Path -Parent (Split-Path -Parent $js)
+    $ver = $null
+    try { $ver = [string](Get-Content -LiteralPath (Join-Path $pkgDir 'package.json') -Raw | ConvertFrom-Json).version } catch {}
+    return @{ js = $js; dir = $pkgDir; version = $ver }
+}
+
+function Get-KitNpmJs { return (Find-KitJs 'npm.cmd' 'node_modules\npm\bin\npm-cli.js') }
+
+function Get-KitProjectsDir([string]$kit) {
+    $base = Join-Path $kit 'my-workers'
+    if (-not (Test-Path -LiteralPath $base)) { [void](New-Item -ItemType Directory -Path $base) }
+    return $base
+}
+
+# Cloudflare Worker 이름 규칙: 영어 소문자 · 숫자 · 붙임표, 63자까지.
+function Test-KitName([string]$name) { return ($name -cmatch '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\z') }
+
+function Get-KitConfigType([string]$dir) {
+    foreach ($f in 'wrangler.jsonc', 'wrangler.json', 'wrangler.toml') {
+        if (Test-Path -LiteralPath (Join-Path $dir $f)) { return 'wrangler' }
+    }
+    if (Test-Path -LiteralPath (Join-Path $dir 'cloudflare.config.ts')) { return 'cf' }
+    return 'none'
+}
+
+function Get-KitProjects([string]$kit) {
+    $base = Get-KitProjectsDir $kit
+    $list = @()
+    foreach ($d in @(Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue)) {
+        if ($d.Name.StartsWith('.')) { continue }
+        $list += @{ name = $d.Name; type = (Get-KitConfigType $d.FullName) }
+    }
+    return , $list
+}
+
+# 목록에 실제로 있는 폴더만 돌려줍니다(경로를 조합해 벗어날 수 없습니다).
+function Resolve-KitProject([string]$kit, [string]$name) {
+    foreach ($d in @(Get-ChildItem -LiteralPath (Get-KitProjectsDir $kit) -Directory -ErrorAction SilentlyContinue)) {
+        if ($d.Name -ceq $name) { return $d.FullName }
+    }
+    return $null
+}
+
+# 새 프로젝트를 키트의 예제에서 만듭니다. 문제가 있으면 사유 코드를, 성공하면 $null 을 돌려줍니다.
+function New-KitProject([string]$kit, [string]$kind, [string]$name) {
+    if (@('hello', 'site') -cnotcontains $kind) { return 'kind' }
+    if (-not (Test-KitName $name)) { return 'name' }
+    $dest = Join-Path (Get-KitProjectsDir $kit) $name
+    if (Test-Path -LiteralPath $dest) { return 'exists' }
+    $src = Join-Path $kit ('lib\templates\' + $kind)
+    if (-not (Test-Path -LiteralPath $src)) { return 'template' }
+    Copy-Item -LiteralPath $src -Destination $dest -Recurse
+    $config = Join-Path $dest 'wrangler.jsonc'
+    $text = [IO.File]::ReadAllText($config, [Text.Encoding]::UTF8).Replace('__NAME__', $name)
+    [IO.File]::WriteAllText($config, $text, (New-Object Text.UTF8Encoding($false)))
+    return $null
+}
+
+# 인터넷에 올리면 안 되는 파일을 찾습니다. partial 이면 다 확인하지 못한 것입니다.
+function Find-KitSecrets([string]$dir, [int]$limit = 20000) {
+    $found = New-Object System.Collections.Generic.List[string]
+    $files = New-Object System.Collections.Generic.List[string]
+    $partial = $false
+    $root = (Get-Item -LiteralPath $dir).FullName.TrimEnd('\')
+    $stack = New-Object System.Collections.Generic.Stack[string]
+    $stack.Push($root)
+    $count = 0
+    while ($stack.Count -gt 0) {
+        $cur = $stack.Pop()
+        try { $items = @(Get-ChildItem -LiteralPath $cur -Force -ErrorAction Stop) } catch { $partial = $true; continue }
+        foreach ($i in $items) {
+            $count++
+            if ($count -gt $limit) { $partial = $true; $stack.Clear(); break }
+            $rel = $i.FullName.Substring($root.Length + 1)
+            if ($i.PSIsContainer) {
+                if (@('.git', '.wrangler') -contains $i.Name) { $found.Add($rel + '\'); continue }
+                if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { $partial = $true; continue }
+                $stack.Push($i.FullName)
+                continue
+            }
+            $files.Add($rel)
+            $n = $i.Name
+            if ($n -eq '.env.example') { continue }
+            if ($n -match '^(\.env(\..*)?|\.dev\.vars(\..*)?|\.npmrc|id_(rsa|ed25519|ecdsa)(\..*)?|.*\.(pem|key|pfx|p12)|.*(secret|credential|password).*\.(txt|json|env|ya?ml|ini|cfg|csv))\z') {
+                $found.Add($rel)
+            }
+        }
+    }
+    return @{ secrets = @($found); files = @($files); partial = $partial }
+}
+
+# 설정 파일에서 이름 · 올릴 폴더 · 배포 전 명령을 읽습니다(읽지 못하면 $null).
+function Get-KitConfig($node, $wrangler, [string]$projectDir, [string]$libDir) {
+    if (-not $node.path -or -not $wrangler) { return $null }
+    try {
+        $out = & $node.path (Join-Path $libDir 'read_config.js') $wrangler.dir $projectDir 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $line = @($out) | Where-Object { $_ -like 'KITCONFIG:*' } | Select-Object -Last 1
+        if (-not $line) { return $null }
+        $b64 = $line.Substring(10)
+        return ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)) | ConvertFrom-Json)
+    } catch { return $null }
+}
+
+# 배포 기록: my-workers\.published.json (프로젝트 폴더 밖이라 함께 올라가지 않습니다).
+function Get-KitRecords([string]$kit) {
+    $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
+    $map = @{}
+    if (Test-Path -LiteralPath $f) {
+        try {
+            $o = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            foreach ($p in $o.PSObject.Properties) { $map[$p.Name] = $p.Value }
+        } catch {}
+    }
+    return $map
+}
+
+function Set-KitRecord([string]$kit, [string]$project, $value) {
+    $map = Get-KitRecords $kit
+    $map[$project] = $value
+    $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
+    [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $map -Depth 5), (New-Object Text.UTF8Encoding($false)))
+}

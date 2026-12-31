@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloudflare 원클릭 키트</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#ffffff; --ink:#1d1c1a; --sub:#6b6862; --line:#e4e1da; --accent:#f0701d; --accent-ink:#ffffff; --ok:#1f7a45; --warn:#9a5b00; --bad:#b3261e; --soft:#fbf3ec; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#171614; --card:#211f1d; --ink:#f1eee8; --sub:#a9a49b; --line:#36332f; --accent:#ff8a3d; --accent-ink:#1b1008; --ok:#6fd394; --warn:#f0b357; --bad:#ff8f85; --soft:#2b231d; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  p { margin:0 0 8px; }
+  .sub { color:var(--sub); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:14px; }
+  .chips { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+  @media (max-width:640px) { .chips { grid-template-columns:1fr; } }
+  .chip { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .chip b { display:block; font-size:13px; color:var(--sub); font-weight:600; }
+  .chip span { display:block; font-weight:700; overflow-wrap:anywhere; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .next { background:var(--soft); border-color:var(--accent); }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:9px; padding:7px 14px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700; }
+  button.danger { color:var(--bad); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  input[type=text], select { font:inherit; padding:7px 10px; border-radius:9px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  .project { border-top:1px solid var(--line); padding:12px 0; }
+  .project:first-of-type { border-top:0; }
+  .project .title { font-weight:700; overflow-wrap:anywhere; }
+  .url { overflow-wrap:anywhere; font-size:13px; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; max-height:260px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 Consolas,monospace; margin:10px 0 0; }
+  .hidden { display:none !important; }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--ink); padding:20px; width:min(520px,92vw); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog ul { max-height:200px; overflow:auto; padding-left:18px; margin:8px 0; font-size:13px; overflow-wrap:anywhere; }
+  label.check { display:flex; gap:8px; align-items:center; margin-top:10px; }
+  footer { margin-top:18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cloudflare 원클릭 키트</h1>
+  <p class="sub">내 작은 프로그램이나 웹페이지를 만들어 인터넷에 올립니다. 이 창을 닫으면 끝납니다.</p>
+
+  <div class="chips">
+    <div class="chip"><b>Node.js (바탕 프로그램)</b><span id="chipNode">확인 중…</span></div>
+    <div class="chip"><b>Wrangler (올리는 도구)</b><span id="chipWr">확인 중…</span></div>
+    <div class="chip"><b>Cloudflare 로그인</b><span id="chipAuth">확인 중…</span></div>
+  </div>
+
+  <section class="card next">
+    <h2>지금 할 일</h2>
+    <p id="nextText">상태를 확인하고 있어요.</p>
+    <div class="row" id="nextButtons"></div>
+    <div class="row hidden" id="accountRow"><label for="account">사용할 계정</label><select id="account"></select></div>
+  </section>
+
+  <section class="card hidden" id="jobCard" aria-live="polite">
+    <h2 id="jobTitle">작업 중</h2>
+    <p id="jobMsg"></p>
+    <div class="row" id="jobButtons"></div>
+    <details id="jobDetails"><summary class="sub">자세한 기록 보기</summary><pre id="jobLog"></pre></details>
+  </section>
+
+  <section class="card" id="projectCard">
+    <h2>내 프로젝트</h2>
+    <div id="projects"></div>
+    <div class="project">
+      <div class="title">새로 만들기</div>
+      <p class="sub">이름은 영어 소문자·숫자·붙임표(-)만. 인터넷 주소의 앞부분이 됩니다.</p>
+      <div class="row">
+        <select id="newKind" aria-label="종류">
+          <option value="hello">인사 프로그램</option>
+          <option value="site">웹페이지</option>
+        </select>
+        <input type="text" id="newName" maxlength="63" placeholder="예: my-first-page" aria-label="프로젝트 이름">
+        <button id="newBtn" class="primary">만들기</button>
+      </div>
+      <p class="bad" id="newErr"></p>
+    </div>
+  </section>
+
+  <footer class="card">
+    <h2>도구</h2>
+    <div class="row">
+      <button id="tUpdate">Wrangler 업데이트</button>
+      <button id="tFolder">프로젝트 폴더 열기</button>
+      <button id="tDash">Cloudflare 사이트</button>
+      <button id="tFull">전체 메뉴 (검은 창)</button>
+      <button id="tLogout">로그아웃</button>
+      <button id="tRemove" class="danger">Wrangler 제거</button>
+    </div>
+    <p class="sub">저장소(KV·D1·R2), 비밀값, 되돌리기, 삭제, 실시간 기록은 "전체 메뉴"에서 합니다.</p>
+  </footer>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle"></h2>
+  <div id="dlgBody"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button id="dlgCancel">취소</button>
+    <button id="dlgOk" class="primary">확인</button>
+  </div>
+</dialog>
+
+<script nonce="__KIT_NONCE__">
+(function () {
+  'use strict';
+  var TOKEN = '__KIT_TOKEN__';
+  var state = null, lastDone = 0, polling = false, after = null, checking = false;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function api(path, body) {
+    var opt = { headers: { 'X-Kit-Token': TOKEN } };
+    if (body !== undefined) { opt.method = 'POST'; opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+    return fetch(path, opt).then(function (r) {
+      return r.json().then(function (j) { j.status = r.status; return j; });
+    }).catch(function () { lost(); return { err: 'lost', status: 0 }; });
+  }
+  function lost() {
+    $('nextText').textContent = '창과의 연결이 끊겼어요. 이 창을 닫고 "시작하기"를 다시 더블클릭해 주세요.';
+    $('nextButtons').textContent = '';
+  }
+  function el(tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  function btn(text, fn, cls) {
+    var b = el('button', text, cls);
+    b.type = 'button';
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  var ERRORS = {
+    busy: '다른 작업이 진행 중이에요. 끝난 뒤에 다시 눌러 주세요.',
+    node: 'Node.js 가 없거나 너무 오래됐어요. 먼저 설치해 주세요.',
+    nowrangler: 'Wrangler 가 없어요. 먼저 설치해 주세요.',
+    nonpm: 'npm 을 찾지 못했어요. Node.js 를 다시 설치해 주세요.',
+    project: '그 프로젝트 폴더를 찾지 못했어요.',
+    noconfig: '이 폴더에는 설정 파일(wrangler.jsonc)이 없어요. 키트에서 새로 만든 프로젝트를 써 주세요.',
+    cfproject: '새 도구(cf) 방식의 프로젝트라서 이 창에서는 올릴 수 없어요.',
+    config: '설정 파일을 읽지 못했어요. 파일 내용에 틀린 곳이 있는지 확인해 주세요.',
+    name: '이름은 영어 소문자·숫자·붙임표(-)만 쓸 수 있어요. 처음과 끝은 글자나 숫자여야 해요.',
+    exists: '같은 이름의 폴더가 이미 있어요.',
+    account: '계정이 여러 개예요. "지금 할 일"에서 계정을 먼저 골라 주세요.',
+    partial: '올릴 폴더의 파일을 다 확인하지 못해서 멈췄어요. 파일 수를 줄여 주세요.',
+    nourl: '올린 주소 기록이 없어요.'
+  };
+  var REASONS = {
+    subdomain: '계정에 인터넷 주소(workers.dev)가 아직 없어요. 아래 버튼으로 Cloudflare 화면(Workers & Pages)을 한 번 열면 만들어져요. 그다음 다시 올려 주세요.',
+    email: 'Cloudflare 계정의 이메일 확인이 필요해요. 가입할 때 온 메일의 링크를 눌러 주세요.',
+    login: '로그인이 안 되어 있거나 만료됐어요. 다시 로그인해 주세요.',
+    account: '계정이 여러 개예요. 계정을 고른 뒤 다시 시도해 주세요.',
+    oldwrangler: 'Wrangler 가 오래됐어요. 아래 "Wrangler 업데이트"를 눌러 주세요.',
+    node: 'Node.js 버전이 낮아요.',
+    conflict: '인터넷에 있는 설정과 달라서 안전하게 멈췄어요. "전체 메뉴"에서 내용을 확인하고 진행해 주세요.',
+    network: '인터넷 연결에 문제가 있어요. 연결을 확인하고 다시 해 주세요.',
+    dataleft: '일부 로그인 정보 폴더를 지우지 못했어요.',
+    other: '실패했어요. "자세한 기록 보기"를 확인해 주세요.'
+  };
+  var TITLES = {
+    'install-node': 'Node.js 설치', 'install-wrangler': 'Wrangler 설치·업데이트', 'remove-wrangler': 'Wrangler 제거',
+    logout: '로그아웃', preview: '연습 (아직 올리지 않음)', deploy: '인터넷에 올리기', exists: '같은 이름 확인', history: '배포 기록'
+  };
+
+  function ask(title, nodes, okText) {
+    return new Promise(function (resolve) {
+      var d = $('dlg'), body = $('dlgBody');
+      $('dlgTitle').textContent = title;
+      body.textContent = '';
+      nodes.forEach(function (n) { body.appendChild(n); });
+      $('dlgOk').textContent = okText || '확인';
+      $('dlgOk').classList.toggle('hidden', okText === null);
+      $('dlgCancel').textContent = okText === null ? '닫기' : '취소';
+      var done = function (v) { $('dlgOk').onclick = $('dlgCancel').onclick = d.oncancel = null; d.close(); resolve(v); };
+      $('dlgOk').onclick = function () { done(true); };
+      $('dlgCancel').onclick = function () { done(false); };
+      d.oncancel = function () { done(false); };
+      d.showModal();
+      $('dlgCancel').focus();
+    });
+  }
+  function list(items) {
+    var u = el('ul');
+    items.forEach(function (i) { u.appendChild(el('li', i)); });
+    return u;
+  }
+  function showJob(title, msg, cls) {
+    $('jobCard').classList.remove('hidden');
+    $('jobTitle').textContent = title;
+    $('jobMsg').textContent = msg;
+    $('jobMsg').className = cls || '';
+    $('jobButtons').textContent = '';
+  }
+  function fail(r) {
+    showJob('할 수 없어요', ERRORS[r.err] || '문제가 생겼어요. 창을 닫고 다시 열어 주세요.', 'bad');
+    $('jobCard').scrollIntoView({ block: 'nearest' });
+  }
+
+  function run(body, next) {
+    if (state && state.account) body.account = state.account;
+    if (!$('accountRow').classList.contains('hidden') && $('account').value) body.account = $('account').value;
+    return api('/api/run', body).then(function (r) {
+      if (r.ok) {
+        after = next || null;
+        if (body.act === 'whoami') { checking = true; render(); }
+        else {
+          showJob(TITLES[body.act] || '작업', '진행 중이에요… 창을 닫지 마세요.', '');
+          $('jobButtons').appendChild(btn('중지', function () { api('/api/stop', {}); }));
+          $('jobLog').textContent = '';
+          $('jobCard').scrollIntoView({ block: 'nearest' });
+        }
+        poll();
+        return r;
+      }
+      if (r.err === 'build') {
+        return ask('먼저 실행되는 명령이 있어요', [el('p', '이 프로젝트는 올리기 전에 아래 명령을 내 PC에서 실행해요. 직접 적었거나 믿는 것일 때만 계속하세요.'), el('pre', r.command)], '실행하고 계속')
+          .then(function (yes) { if (yes) { body.allowBuild = true; return run(body, next); } });
+      }
+      if (r.err === 'secrets') {
+        ask('비밀 파일이 함께 올라갈 수 있어요', [el('p', '올릴 폴더 안에 아래 파일이 있어요. 인터넷에 공개될 수 있어서 멈췄어요. 폴더 밖으로 옮긴 뒤 다시 올려 주세요.'), list(r.files)], null);
+        return r;
+      }
+      if (r.err === 'check') { checkThenDeploy(body, r); return r; }
+      fail(r);
+      return r;
+    });
+  }
+
+  function checkThenDeploy(body, r) {
+    if (!r.state) { run({ act: 'exists', project: body.project }, function (res) { run(body); }); return; }
+    var msg = r.state === 'taken'
+      ? '내 계정에 "' + r.name + '" 이름이 이미 있어요. 계속하면 그 내용을 덮어씁니다.'
+      : '"' + r.name + '" 이름이 이미 있는지 확인하지 못했어요. 있다면 덮어씁니다.';
+    ask('덮어쓸 수 있어요', [el('p', msg)], '덮어쓰고 올리기').then(function (yes) {
+      if (yes) { body.overwrite = true; run(body); }
+    });
+  }
+
+  function poll() {
+    if (polling) return;
+    polling = true;
+    var tick = function () {
+      api('/api/log').then(function (r) {
+        if (r.err) { polling = false; return; }
+        if (r.act !== 'whoami') { $('jobLog').textContent = r.text; $('jobLog').scrollTop = $('jobLog').scrollHeight; }
+        if (r.running || !r.result) { setTimeout(tick, 700); return; }
+        polling = false;
+        if (r.id !== lastDone) { lastDone = r.id; finished(r); }
+      });
+    };
+    tick();
+  }
+
+  function finished(r) {
+    var res = r.result;
+    var next = after; after = null;
+    if (r.act === 'whoami') checking = false;
+    if (r.act !== 'whoami') {
+      var msg = res.ok ? '끝났어요.' : (REASONS[res.reason] || REASONS.other);
+      if (r.act === 'deploy' && res.ok) msg = res.url ? '올렸어요! 주소: ' + res.url : '올렸어요. 주소는 Cloudflare 사이트에서 확인해 주세요.';
+      if (r.act === 'preview' && res.ok) msg = '연습 결과 문제가 없어요. 아직 인터넷에 올라가지 않았습니다.';
+      if (r.act === 'exists') msg = res.ok ? '확인했어요.' : (REASONS[res.reason] || REASONS.other);
+      showJob(TITLES[r.act] || '작업', msg, res.ok ? 'ok' : 'bad');
+      if (r.act === 'deploy' && res.ok && res.url) $('jobButtons').appendChild(btn('내 사이트 열기', function () { api('/api/open', { kind: 'site', project: r.project }); }, 'primary'));
+      if (res.reason === 'subdomain' || res.reason === 'email') $('jobButtons').appendChild(btn('Cloudflare 화면 열기', function () { api('/api/open', { kind: 'workers' }); }, 'primary'));
+      if (res.reason === 'login') $('jobButtons').appendChild(btn('로그인하기', login, 'primary'));
+      if (!res.ok || r.act === 'history') $('jobDetails').open = true;
+    }
+    refresh().then(function () { if (next) next(res); });
+  }
+
+  function login() {
+    api('/api/console', { task: 'login' }).then(function (r) {
+      if (!r.ok) { fail(r); return; }
+      showJob('로그인', '검은 창과 브라우저가 열렸어요. 브라우저에서 "허용(Allow)"을 누른 뒤 아래 버튼을 눌러 주세요.', 'warn');
+      $('jobButtons').appendChild(btn('로그인했어요 (다시 확인)', function () { $('jobCard').classList.add('hidden'); run({ act: 'whoami' }); }, 'primary'));
+    });
+  }
+
+  function startDeploy(project) {
+    api('/api/project', { project: project }).then(function (f) {
+      if (f.err) { fail(f); return; }
+      var nodes = [el('p', '"' + f.name + '" 를 인터넷에 올립니다. 누구나 주소로 볼 수 있게 됩니다.')];
+      if (f.assets) {
+        nodes.push(el('p', '공개되는 파일 ' + f.fileCount + '개' + (f.fileCount > f.files.length ? ' (앞의 ' + f.files.length + '개만 표시)' : ''), 'sub'));
+        nodes.push(list(f.files));
+      }
+      ask('인터넷에 올릴까요?', nodes, '올리기').then(function (yes) { if (yes) run({ act: 'deploy', project: project }); });
+    });
+  }
+
+  function renderProjects() {
+    var box = $('projects');
+    box.textContent = '';
+    if (!state.projects.length) { box.appendChild(el('p', '아직 없어요. 아래에서 하나 만들어 보세요.', 'sub')); return; }
+    var ready = state.node.ok && !!state.wrangler && !state.running;
+    state.projects.forEach(function (p) {
+      var d = el('div', undefined, 'project');
+      d.appendChild(el('div', p.name, 'title'));
+      if (p.url) d.appendChild(el('div', '올린 주소: ' + p.url + ' (' + p.when + ')', 'url sub'));
+      var row = el('div', undefined, 'row');
+      var dev = btn('내 PC에서 보기', function () {
+        api('/api/console', { task: 'dev', project: p.name }).then(function (r) { if (!r.ok) fail(r); });
+      });
+      var pre = btn('연습', function () { run({ act: 'preview', project: p.name }); });
+      var dep = btn('인터넷에 올리기', function () { startDeploy(p.name); }, 'primary');
+      var hist = btn('기록', function () { run({ act: 'history', project: p.name }); });
+      dev.disabled = !state.wrangler;
+      pre.disabled = !ready || p.type !== 'wrangler';
+      dep.disabled = !ready || p.type !== 'wrangler' || !state.auth.loggedIn;
+      hist.disabled = !ready || p.type !== 'wrangler' || !state.auth.loggedIn;
+      if (!state.auth.loggedIn) dep.title = '먼저 로그인해 주세요';
+      [dev, pre, dep, hist].forEach(function (b) { row.appendChild(b); });
+      if (p.url) row.appendChild(btn('사이트 열기', function () { api('/api/open', { kind: 'site', project: p.name }); }));
+      row.appendChild(btn('폴더', function () { api('/api/open', { kind: 'folder', project: p.name }); }));
+      d.appendChild(row);
+      if (p.type !== 'wrangler') d.appendChild(el('p', p.type === 'cf' ? ERRORS.cfproject : ERRORS.noconfig, 'sub warn'));
+      box.appendChild(d);
+    });
+  }
+
+  function render() {
+    var n = state.node, w = state.wrangler, a = state.auth;
+    var set = function (id, text, cls) { $(id).textContent = text; $(id).className = cls; };
+    set('chipNode', n.version ? (n.ok ? '설치됨 v' + n.version : 'v' + n.version + ' (' + n.min + ' 이상 필요)') : '없음', n.ok ? 'ok' : 'bad');
+    set('chipWr', w ? '설치됨 v' + w.version : '없음', w ? 'ok' : 'bad');
+    var wait = checking || (state.running && state.act === 'whoami');
+    set('chipAuth', !w ? '—' : wait ? '확인 중…' : !a.known ? '확인 못 함' : a.loggedIn ? (a.email || '로그인됨') : '로그인 안 됨', a.loggedIn ? 'ok' : 'warn');
+
+    var buttons = $('nextButtons');
+    buttons.textContent = '';
+    var text;
+    if (!n.ok) {
+      text = n.version ? 'Node.js 를 새 버전으로 바꿔야 해요.' : '먼저 Node.js 를 설치해요. 관리자 창 없이 내 계정에만 설치됩니다.';
+      buttons.appendChild(btn('Node.js 설치', function () { run({ act: 'install-node' }); }, 'primary'));
+    } else if (!w) {
+      text = 'Wrangler 를 설치해요. 1~2분 걸릴 수 있어요.';
+      buttons.appendChild(btn('Wrangler 설치', function () { run({ act: 'install-wrangler' }); }, 'primary'));
+    } else if (wait) {
+      text = '로그인 상태를 확인하고 있어요…';
+    } else if (!a.loggedIn) {
+      text = a.known ? 'Cloudflare 에 로그인해요. 계정이 없으면 브라우저에서 무료로 만들 수 있어요.' : '로그인 상태를 확인하지 못했어요.';
+      buttons.appendChild(btn('로그인하기', login, 'primary'));
+      buttons.appendChild(btn('다시 확인', function () { run({ act: 'whoami' }); }));
+    } else if (!state.projects.length) {
+      text = '"내 프로젝트"에서 첫 프로젝트를 만들어 보세요.';
+    } else {
+      text = '프로젝트를 고쳤으면 "인터넷에 올리기"를 누르세요.';
+    }
+    $('nextText').textContent = text;
+
+    var many = a.loggedIn && a.accounts.length > 1;
+    $('accountRow').classList.toggle('hidden', !many);
+    if (many) {
+      var sel = $('account');
+      var keep = sel.value || state.account;
+      sel.textContent = '';
+      sel.appendChild(new Option('계정을 고르세요', ''));
+      a.accounts.forEach(function (x) { sel.appendChild(new Option(x.name, x.id)); });
+      sel.value = keep;
+    }
+    $('tUpdate').disabled = !n.ok || !w || state.running;
+    $('tLogout').disabled = !a.loggedIn || state.running;
+    $('tRemove').disabled = !n.ok || !w || state.running;
+    $('tFull').disabled = !n.ok;
+    renderProjects();
+  }
+
+  function refresh() {
+    return api('/api/state').then(function (s) {
+      if (s.err) return;
+      state = s;
+      render();
+    });
+  }
+
+  $('newBtn').addEventListener('click', function () {
+    var name = $('newName').value.trim();
+    $('newErr').textContent = '';
+    api('/api/new', { kind: $('newKind').value, name: name }).then(function (r) {
+      if (!r.ok) { $('newErr').textContent = ERRORS[r.err] || '만들지 못했어요.'; return; }
+      $('newName').value = '';
+      refresh();
+    });
+  });
+  $('newName').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.repeat) $('newBtn').click(); });
+  $('tUpdate').addEventListener('click', function () { run({ act: 'install-wrangler' }); });
+  $('tFolder').addEventListener('click', function () { api('/api/open', { kind: 'folder' }); });
+  $('tDash').addEventListener('click', function () { api('/api/open', { kind: 'dashboard' }); });
+  $('tFull').addEventListener('click', function () { api('/api/console', { task: 'full' }); });
+  $('tLogout').addEventListener('click', function () {
+    ask('로그아웃할까요?', [el('p', '다시 올리려면 로그인해야 해요.')], '로그아웃').then(function (y) { if (y) run({ act: 'logout' }); });
+  });
+  $('tRemove').addEventListener('click', function () {
+    var box = el('input'); box.type = 'checkbox';
+    var label = el('label', undefined, 'check');
+    label.appendChild(box);
+    label.appendChild(el('span', '저장된 로그인 정보도 지우기'));
+    ask('Wrangler 를 제거할까요?', [el('p', 'Node.js 와 내 프로젝트(my-workers)는 남습니다.'), label], '제거').then(function (y) {
+      if (y) run({ act: 'remove-wrangler', confirm: true, data: box.checked });
+    });
+  });
+
+  setInterval(function () { api('/api/ping'); }, 5000);
+  window.addEventListener('pagehide', function () { fetch('/api/bye?k=' + TOKEN, { keepalive: true }); });
+  window.addEventListener('focus', function () { if (state && !state.running) refresh(); });
+
+  refresh().then(function () {
+    if (!state) return;
+    if (state.running) { showJob(TITLES[state.act] || '작업', '진행 중이에요…', ''); poll(); return; }
+    if (state.node.ok && state.wrangler && !state.auth.known) run({ act: 'whoami' });
+  });
+}());
+</script>
+</body>
+</html>

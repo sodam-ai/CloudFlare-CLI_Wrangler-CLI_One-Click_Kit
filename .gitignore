@@ -22,3 +22,7 @@ _*.png
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# AI 작업 도구가 만드는 로컬 상태 / Local state written by AI coding tools
+.omc/
+.remember/

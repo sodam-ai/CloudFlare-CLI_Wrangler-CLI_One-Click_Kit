@@ -1,0 +1,10 @@
+# 여기에 적은 파일은 인터넷에 올라가지 않습니다.
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.git
+.wrangler
+*.pem
+*.key
+node_modules

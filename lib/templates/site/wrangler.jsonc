@@ -1,0 +1,6 @@
+{
+  // name = 인터넷 주소의 앞부분이 됩니다. public 폴더 안의 파일이 그대로 공개됩니다.
+  "name": "__NAME__",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" }
+}
