@@ -3,6 +3,7 @@ chcp 949 >nul
 setlocal EnableDelayedExpansion
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "CLOUDFLARE_ENV="
+set "WRANGLER_SEND_METRICS=false"
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 title Wrangler Toolkit - Menu
 
