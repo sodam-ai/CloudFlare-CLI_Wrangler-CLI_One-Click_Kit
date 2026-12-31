@@ -14,6 +14,7 @@ if (-not $name) { Write-Host '이름이 없어 취소했습니다. / Cancelled.'
 
 switch (New-KitProject $kit $kind $name) {
     'name'     { Write-Host '이름은 영어 소문자, 숫자, 붙임표(-)만 쓸 수 있어요. / Use a-z, 0-9 and - only.' -ForegroundColor Red; exit 1 }
+    'reserved' { Write-Host '윈도우가 쓰는 이름(con, nul, com1 등)은 쓸 수 없어요. / That name is reserved by Windows.' -ForegroundColor Red; exit 1 }
     'exists'   { Write-Host '같은 이름의 폴더가 이미 있어요. / That folder already exists.' -ForegroundColor Red; exit 1 }
     'template' { Write-Host '키트의 템플릿 파일이 없어요. ZIP 을 다시 받아 주세요. / Template missing.' -ForegroundColor Red; exit 1 }
     'kind'     { Write-Host '종류를 고르지 못했어요. / Unknown kind.' -ForegroundColor Red; exit 1 }

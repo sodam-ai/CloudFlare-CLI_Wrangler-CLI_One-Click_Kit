@@ -143,7 +143,10 @@ function Complete-Run {
             $res.ok = ($rc -eq 0)
             if ($res.ok) { $script:auth = @{ known = $true; loggedIn = $false; email = ''; accounts = @() }; $script:account = ''; $script:checked = @{}; $script:authAt = $null }
         }
-        default { if ($rc -ne 0) { $res.reason = Get-FailReason $text } }
+        default {
+            if ($rc -ne 0) { $res.reason = Get-FailReason $text }
+            if ($rc -ne 0 -and $r.act -eq 'history' -and $text -match '10007') { $res.reason = 'neverdeployed' }
+        }
     }
     $r.result = $res
     if ($script:held) { try { $script:mutex.ReleaseMutex() } catch {}; $script:held = $false }

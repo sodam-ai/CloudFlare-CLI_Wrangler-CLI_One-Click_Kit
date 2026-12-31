@@ -126,6 +126,8 @@ function Resolve-KitProject([string]$kit, [string]$name) {
 function New-KitProject([string]$kit, [string]$kind, [string]$name) {
     if (@('hello', 'site') -cnotcontains $kind) { return 'kind' }
     if (-not (Test-KitName $name)) { return 'name' }
+    # 윈도우가 장치 이름으로 쓰는 것은 폴더로 만들 수 없습니다(만들다 만 폴더가 남습니다).
+    if ($name -match '^(con|prn|aux|nul|com\d|lpt\d)\z') { return 'reserved' }
     $dest = Join-Path (Get-KitProjectsDir $kit) $name
     if (Test-Path -LiteralPath $dest) { return 'exists' }
     $src = Join-Path $kit ('lib\templates\' + $kind)

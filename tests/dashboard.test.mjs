@@ -246,6 +246,21 @@ test('dashboard server', { timeout: 240000 }, async (t) => {
     }
   });
 
+  await t.test('refuses Windows device names as project names', async () => {
+    for (const name of ['con', 'prn', 'aux', 'nul', 'com1', 'lpt9']) {
+      const r = await s.call('/api/new', { kind: 'hello', name });
+      assert.equal(r.status, 400, name);
+      assert.equal(r.err, 'reserved', name);
+      assert.ok(!fs.readdirSync(path.join(box.kit, 'my-workers')).includes(name), name);
+    }
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'console' })).ok, true);
+  });
+
+  await t.test('says so when there is no history yet', async () => {
+    box.setMode({ taken: false });
+    assert.equal((await s.run({ act: 'history', project: 'console' })).reason, 'neverdeployed');
+  });
+
   await t.test('needs confirmation to remove Wrangler', async () => {
     assert.equal((await s.run({ act: 'remove-wrangler' })).err, 'confirm');
   });

@@ -113,7 +113,7 @@
 (function () {
   'use strict';
   var TOKEN = '__KIT_TOKEN__';
-  var state = null, lastDone = 0, polling = false, after = null, checking = false;
+  var state = null, lastDone = 0, polling = false, after = null, checking = false, stopped = false;
   var $ = function (id) { return document.getElementById(id); };
 
   function api(path, body) {
@@ -151,6 +151,7 @@
     config: '설정 파일을 읽지 못했어요. 파일 내용에 틀린 곳이 있는지 확인해 주세요.',
     name: '이름은 영어 소문자·숫자·붙임표(-)만 쓸 수 있어요. 처음과 끝은 글자나 숫자여야 해요.',
     exists: '같은 이름의 폴더가 이미 있어요.',
+    reserved: '윈도우가 쓰는 이름(con, nul, com1 등)은 쓸 수 없어요. 다른 이름을 써 주세요.',
     account: '계정이 여러 개예요. "지금 할 일"에서 계정을 먼저 골라 주세요.',
     partial: '올릴 폴더의 파일을 다 확인하지 못해서 멈췄어요. 파일 수를 줄여 주세요.',
     nourl: '올린 주소 기록이 없어요.',
@@ -171,6 +172,7 @@
     node: 'Node.js 버전이 낮아요.',
     conflict: '인터넷에 있는 설정과 달라서 안전하게 멈췄어요. "전체 메뉴"에서 내용을 확인하고 진행해 주세요.',
     network: '인터넷 연결에 문제가 있어요. 연결을 확인하고 다시 해 주세요.',
+    neverdeployed: '아직 인터넷에 올린 적이 없어요. 올리고 나면 여기에 기록이 보여요.',
     dataleft: '일부 로그인 정보 폴더를 지우지 못했어요.',
     other: '실패했어요. "자세한 기록 보기"를 확인해 주세요.'
   };
@@ -209,8 +211,17 @@
     $('jobButtons').textContent = '';
   }
   function fail(r) {
+    // 시작하지 못한 것이므로 이전 작업의 기록은 지웁니다.
+    $('jobLog').textContent = '';
+    $('jobDetails').open = false;
     showJob('할 수 없어요', ERRORS[r.err] || '문제가 생겼어요. 창을 닫고 다시 열어 주세요.', 'bad');
     $('jobCard').scrollIntoView({ block: 'nearest' });
+  }
+
+  function showProgress(act) {
+    showJob(TITLES[act] || '작업', '진행 중이에요… 창을 닫지 마세요.', '');
+    $('jobButtons').appendChild(btn('중지', function () { stopped = true; api('/api/stop', {}); }));
+    $('jobLog').textContent = '';
   }
 
   function run(body, next) {
@@ -219,16 +230,16 @@
     return api('/api/run', body).then(function (r) {
       if (r.ok) {
         after = next || null;
-        if (body.act === 'whoami') { checking = true; render(); }
-        else {
-          showJob(TITLES[body.act] || '작업', '진행 중이에요… 창을 닫지 마세요.', '');
-          $('jobButtons').appendChild(btn('중지', function () { api('/api/stop', {}); }));
-          $('jobLog').textContent = '';
-          $('jobCard').scrollIntoView({ block: 'nearest' });
-        }
+        stopped = false;
+        if (body.act === 'whoami') checking = true;
+        else { showProgress(body.act); $('jobCard').scrollIntoView({ block: 'nearest' }); }
+        // 끝날 때까지 다른 작업 버튼을 잠급니다.
+        if (state) { state.running = true; state.act = body.act; render(); }
         poll();
         return r;
       }
+      // 빠르게 두 번 누른 경우: 진행 화면(중지 버튼)을 그대로 둡니다.
+      if (r.err === 'busy' && state && state.running) return r;
       if (r.err === 'build') {
         return ask('먼저 실행되는 명령이 있어요', [el('p', '이 프로젝트는 올리기 전에 아래 명령을 내 PC에서 실행해요. 직접 적었거나 믿는 것일 때만 계속하세요.'), el('pre', r.command)], '실행하고 계속')
           .then(function (yes) { if (yes) { body.allowBuild = true; return run(body, next); } });
@@ -258,7 +269,8 @@
     polling = true;
     var tick = function () {
       api('/api/log').then(function (r) {
-        if (r.err) { polling = false; return; }
+        if (r.err === 'lost') { polling = false; return; }
+        if (r.err) { setTimeout(tick, 2000); return; }
         if (r.act !== 'whoami') { $('jobLog').textContent = r.text; $('jobLog').scrollTop = $('jobLog').scrollHeight; }
         if (r.running || !r.result) { setTimeout(tick, 700); return; }
         polling = false;
@@ -271,13 +283,16 @@
   function finished(r) {
     var res = r.result;
     var next = after; after = null;
+    var byUser = stopped; stopped = false;
+    if (byUser) next = null;
     if (r.act === 'whoami') checking = false;
     if (r.act !== 'whoami') {
       var msg = res.ok ? '끝났어요.' : (REASONS[res.reason] || REASONS.other);
       if (r.act === 'deploy' && res.ok) msg = res.url ? '올렸어요! 주소: ' + res.url : '올렸어요. 주소는 Cloudflare 사이트에서 확인해 주세요.';
       if (r.act === 'preview' && res.ok) msg = '연습 결과 문제가 없어요. 아직 인터넷에 올라가지 않았습니다.';
       if (r.act === 'exists') msg = res.ok ? '확인했어요.' : (REASONS[res.reason] || REASONS.other);
-      showJob(TITLES[r.act] || '작업', msg, res.ok ? 'ok' : 'bad');
+      if (byUser && !res.ok) msg = r.act === 'deploy' ? '중지했어요. 올라갔는지는 "기록"에서 확인해 주세요.' : '중지했어요.';
+      showJob(TITLES[r.act] || '작업', msg, res.ok ? 'ok' : byUser ? 'warn' : 'bad');
       if (r.act === 'deploy' && res.ok && res.url) $('jobButtons').appendChild(btn('내 사이트 열기', function () { api('/api/open', { kind: 'site', project: r.project }); }, 'primary'));
       if (res.reason === 'subdomain' || res.reason === 'email') $('jobButtons').appendChild(btn('Cloudflare 화면 열기', function () { api('/api/open', { kind: 'workers' }); }, 'primary'));
       if (res.reason === 'login') $('jobButtons').appendChild(btn('로그인하기', login, 'primary'));
@@ -298,6 +313,7 @@
     api('/api/project', { project: project }).then(function (f) {
       if (f.err) { fail(f); return; }
       if (f.blocked) { fail({ err: f.blocked }); return; }
+      if (f.partial) { fail({ err: 'partial' }); return; }
       var nodes = [el('p', '"' + f.name + '" 를 인터넷에 올립니다. 누구나 주소로 볼 수 있게 됩니다.')];
       if (f.assets) {
         nodes.push(el('p', '공개되는 파일 ' + f.fileCount + '개' + (f.fileCount > f.files.length ? ' (앞의 ' + f.files.length + '개만 표시)' : ''), 'sub'));
@@ -440,7 +456,10 @@
 
   refresh().then(function () {
     if (!state) return;
-    if (state.running) { showJob(TITLES[state.act] || '작업', '진행 중이에요…', ''); poll(); return; }
+    if (state.running) {
+      if (state.act === 'whoami') checking = true; else showProgress(state.act);
+      render(); poll(); return;
+    }
     if (state.node.ok && state.wrangler && !state.auth.known) run({ act: 'whoami' });
   });
 }());
