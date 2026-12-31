@@ -5,13 +5,27 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 
 function Stop-Deploy([string]$why) { Write-Host $why -ForegroundColor Red; exit 1 }
 
+# 설정에 적힌 명령은 내 PC 에서 실행됩니다. y 를 입력해야 계속합니다.
+function Confirm-Run([string]$why) {
+    Write-Host $why -ForegroundColor Yellow
+    Write-Host '믿는 프로젝트일 때만 y 를 입력하세요. / Type y only if you trust this project.'
+    if ((Read-Host '>') -ne 'y') { Stop-Deploy '취소했어요. / Cancelled.' }
+}
+
 $dir = $env:KIT_CHECK_DIR
 if (-not $dir) { Stop-Deploy '확인할 폴더가 없어 멈췄어요. / No folder to check.' }
 $c = Get-KitProjectCheck $dir $PSScriptRoot
+# 내 PC 테스트(dev)는 올리지 않으므로, 명령이 실행될 때만 묻습니다.
+if ($env:KIT_CHECK_TASK -eq 'dev') {
+    if ($c.err -and @('noconfig', 'node', 'nowrangler') -notcontains $c.err) { Confirm-Run '설정을 미리 확인할 수 없어요. 설정에 적힌 명령이 실행될 수 있습니다. / Could not check the config; a command in it may run.' }
+    elseif (-not $c.err -and $c.build) { Confirm-Run ('켜면 이 명령이 실행돼요 / This command will run: ' + $c.build) }
+    exit 0
+}
 switch ($c.err) {
     ''            {}
     'noconfig'    { Stop-Deploy '설정 파일(wrangler.jsonc)이 없는 폴더예요. 프로젝트 폴더를 골라 주세요. / No config file in this folder.' }
     'cfproject'   { Stop-Deploy '새 도구(cf) 방식 프로젝트라 여기서는 올리지 않아요. / This is a cf project.' }
+    'envfile'     { Stop-Deploy '.env 파일에 CLOUDFLARE_ / WRANGLER_ 값이 있어 확인한 것과 다르게 올라갈 수 있어요. / .env overrides Cloudflare settings.' }
     'multiconfig' { Stop-Deploy '설정 파일이 두 개 이상이에요. 하나만 남겨 주세요. / More than one config file.' }
     'redirect'    { Stop-Deploy '다른 설정으로 바꿔 배포하는 파일(.wrangler\deploy\config.json)이 있어 멈췄어요. / Redirected config.' }
     'legacy'      { Stop-Deploy '옛 방식(site) 설정이라 파일을 확인할 수 없어요. / Legacy "site" setting.' }
@@ -27,4 +41,5 @@ if ($c.secrets.Count -gt 0) {
     Stop-Deploy '폴더 밖으로 옮긴 뒤 다시 하세요. / Move them out of the folder, then retry.'
 }
 if ($c.partial) { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요. / Could not check every file.' }
+if ($c.build) { Confirm-Run ('올리기 전에 이 명령이 실행돼요 / This command runs first: ' + $c.build) }
 exit 0

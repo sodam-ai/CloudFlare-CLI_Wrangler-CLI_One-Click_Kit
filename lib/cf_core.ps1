@@ -187,6 +187,20 @@ function Get-KitConfig($node, $wrangler, [string]$projectDir, [string]$libDir) {
     } catch { return $null }
 }
 
+# Wrangler 는 프로젝트의 .env 파일도 읽습니다. 로그인·계정·설정 구역을 바꾸는 값이 있으면
+# 확인한 것과 다르게 올라갈 수 있습니다. 읽지 못해도 있는 것으로 봅니다.
+function Test-KitEnvOverride([string]$dir) {
+    try {
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Force -File -ErrorAction Stop | Where-Object { $_.Name -match '^\.env(\..+)?\z' })) {
+            if ($f.Name -eq '.env.example') { continue }
+            foreach ($line in [IO.File]::ReadAllLines($f.FullName)) {
+                if ($line -match '^\s*(export\s+)?(CLOUDFLARE_|CF_|WRANGLER_)[\w.-]*\s*[=:]') { return $true }
+            }
+        }
+    } catch { return $true }
+    return $false
+}
+
 # 배포·연습 전에 확인하는 것: 쓸 설정 파일, 공개될 파일, 비밀 파일, 배포 전 명령.
 #   err     = 이 폴더로는 아무것도 하지 않음
 #   blocked = 연습·테스트는 되지만 올리지 않음 (공개될 파일을 미리 확인할 수 없음)
@@ -194,6 +208,7 @@ function Get-KitProjectCheck([string]$dir, [string]$libDir) {
     $type = Get-KitConfigType $dir
     $codes = @{ multi = 'multiconfig'; redirect = 'redirect'; cf = 'cfproject'; none = 'noconfig' }
     if ($type -ne 'wrangler') { return @{ err = $codes[$type] } }
+    if (Test-KitEnvOverride $dir) { return @{ err = 'envfile' } }
     $env:Path = Get-KitFreshPath
     $node = Get-KitNode
     $wr = Get-KitWrangler
@@ -202,7 +217,7 @@ function Get-KitProjectCheck([string]$dir, [string]$libDir) {
     $cfg = Get-KitConfig $node $wr $dir $libDir
     if (-not $cfg) { return @{ err = 'config' } }
     if ($cfg.legacySite) { return @{ err = 'legacy' } }
-    $check = @{ err = ''; blocked = ''; dir = $dir; node = $node; wr = $wr; name = [string]$cfg.name; build = [string]$cfg.build
+    $check = @{ err = ''; blocked = ''; dir = $dir; node = $node; wr = $wr; name = [string]$cfg.name; build = [string]$cfg.build; account = [string]$cfg.accountId
         config = @(Get-KitConfigFiles $dir)[0]; assets = ''; files = @(); fileCount = 0; secrets = @(); partial = $false }
     if ($cfg.assetsDir) {
         $a = [string]$cfg.assetsDir

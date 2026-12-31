@@ -44,6 +44,7 @@ export function makeSandbox() {
       if (mode.taken) console.log('[]');
       else { console.error('This Worker does not exist on your account. [code: 10007]'); process.exit(1); }
     } else if (args[0] === 'deploy') {
+      fs.appendFileSync(path.join(root, 'account.log'), (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '\\n');
       if (mode.deploy === 'subdomain') { console.error('You need to register a workers.dev subdomain'); process.exit(1); }
       if (mode.deploy === 'ok') fs.appendFileSync(process.env.WRANGLER_OUTPUT_FILE_PATH,
         JSON.stringify({ type: 'deploy', version: 1, targets: ['https://my-hello.tester.workers.dev'] }) + '\\n');

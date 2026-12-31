@@ -185,7 +185,10 @@ function Start-Run([string]$act, [string[]]$lines, [string]$dir, [hashtable]$met
     $psi.WorkingDirectory = $dir
     $psi.EnvironmentVariables['WRANGLER_OUTPUT_FILE_PATH'] = $out
     $psi.EnvironmentVariables['FORCE_COLOR'] = '0'
-    if ($script:account) { $psi.EnvironmentVariables['CLOUDFLARE_ACCOUNT_ID'] = $script:account }
+    # 확인할 때 쓴 계정을 그대로 못 박습니다(프로젝트에 남은 예전 계정 선택이 쓰이지 않게).
+    $acct = $script:account
+    if ($meta -and $meta.account) { $acct = $meta.account }
+    if ($acct) { $psi.EnvironmentVariables['CLOUDFLARE_ACCOUNT_ID'] = $acct }
     $script:run = @{ act = $act; id = $script:seq; log = $log; out = $out; done = $false; result = $null }
     if ($meta) { foreach ($k in $meta.Keys) { $script:run[$k] = $meta[$k] } }
     $script:child = [Diagnostics.Process]::Start($psi)
@@ -300,7 +303,9 @@ function Handle-Run($ctx, $body) {
             $conf = ' --config ' + $f.config
             if ($act -ceq 'history') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + $conf)) $f.dir $meta; break }
             if ($script:auth -and @($script:auth.accounts).Count -gt 1 -and -not $script:account -and $act -cne 'preview') { Send-Err $ctx 'account'; return }
-            if ($act -ceq 'exists') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + ' --json')) $base $meta; break }
+            # 설정 파일의 account_id 는 고른 계정보다 우선하므로, 다르면 진행하지 않습니다.
+            if ($f.account -and $act -cne 'preview' -and $f.account -cne (Get-KitAccountId)) { Send-Err $ctx 'accountconfig'; return }
+            if ($act -ceq 'exists') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + ' --json' + $conf)) $f.dir $meta; break }
             # 연습 배포와 배포는 설정에 적힌 '배포 전 명령'을 실제로 실행하므로 동의가 필요합니다.
             if ($f.build -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = $f.build } 409; return }
             if ($act -ceq 'preview') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deploy --dry-run' + $conf)) $f.dir $meta; break }

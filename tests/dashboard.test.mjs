@@ -203,6 +203,31 @@ test('dashboard server', { timeout: 240000 }, async (t) => {
     assert.equal((await s.run({ act: 'whoami' })).ok, true);
   });
 
+  await t.test('will not deploy to another account named in the config', async () => {
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'other-acc' })).ok, true);
+    const conf = path.join(box.kit, 'my-workers/other-acc/wrangler.jsonc');
+    fs.writeFileSync(conf, JSON.stringify({ name: 'other-acc', account_id: 'c'.repeat(32) }));
+    assert.equal((await s.run({ act: 'exists', project: 'other-acc' })).err, 'accountconfig');
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'accountconfig');
+    fs.writeFileSync(conf, JSON.stringify({ name: 'other-acc', account_id: 'a'.repeat(32) }));
+    assert.equal((await s.run({ act: 'exists', project: 'other-acc' })).exists, 'free');
+    assert.match(box.calls(), /^deployments list --name other-acc --json --config wrangler\.jsonc/m);
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc' })).ok, true);
+    // The checked account is pinned for the deploy itself.
+    assert.equal(fs.readFileSync(path.join(box.root, 'account.log'), 'utf8').trim().split('\n').pop(), 'a'.repeat(32));
+  });
+
+  await t.test('stops when a project .env changes Cloudflare settings', async () => {
+    const env = path.join(box.kit, 'my-workers/other-acc/.env');
+    for (const text of ['CLOUDFLARE_ENV=prod', 'export CLOUDFLARE_API_TOKEN="x"', '  wrangler_log: debug']) {
+      fs.writeFileSync(env, `A=1\n${text}\n`);
+      assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile', text);
+      assert.equal((await s.call('/api/console', { task: 'dev', project: 'other-acc' })).err, 'envfile', text);
+    }
+    fs.writeFileSync(env, 'MY_SETTING=1\n# CLOUDFLARE_ENV=prod\n');
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc' })).ok, true);
+  });
+
   await t.test('needs confirmation to remove Wrangler', async () => {
     assert.equal((await s.run({ act: 'remove-wrangler' })).err, 'confirm');
   });

@@ -65,6 +65,33 @@ test('RUN.bat: deploy stops on secret files and on folders without a config', { 
   assert.match(box.calls(), /^deploy/m);
 });
 
+test('RUN.bat: asks before a build command runs, for test and deploy', { timeout: 240000 }, async () => {
+  const box = makeSandbox();
+  await bat(box, 'RUN.bat', [[MENU, '6'], ['/ Web page', '1\r\nbuilt'], [BACK, ''], [MENU, '0']]);
+  fs.writeFileSync(workers(box, 'built/wrangler.jsonc'), JSON.stringify({ name: 'built', build: { command: 'echo build-step' } }));
+  for (const [choice, verb] of [['7', 'dev'], ['8', 'deploy']]) {
+    const no = await bat(box, 'RUN.bat', [[MENU, choice], ['Project folder name', 'built'], ['trust this project', 'n'], [BACK, ''], [MENU, '0']]);
+    assert.match(no.out, /echo build-step/);
+    assert.doesNotMatch(box.calls(), new RegExp(`^${verb}`, 'm'));
+    await bat(box, 'RUN.bat', [[MENU, choice], ['Project folder name', 'built'], ['trust this project', 'y'], [BACK, ''], [MENU, '0']]);
+    assert.match(box.calls(), new RegExp(`^${verb}`, 'm'));
+  }
+});
+
+test('text menu (lib/start.ps1): test (dev) asks before a build command runs', { timeout: 180000 }, () => {
+  const box = makeSandbox();
+  const dir = workers(box, 'built');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'built', build: { command: 'echo build-step' } }));
+  // 5 = test, folder, answer to the question, Enter to go back, 0 = close.
+  const run = (answer) => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(box.kit, 'lib/start.ps1')],
+    { cwd: box.kit, env: sandboxEnv(box), input: ['5', 'built', answer, '', '0'].join('\r\n') + '\r\n', timeout: 90000 });
+  run('n');
+  assert.doesNotMatch(box.calls(), /^dev/m);
+  run('y');
+  assert.match(box.calls(), /^dev/m);
+});
+
 test('INSTALL.bat: installs, then opens the dashboard; reports a failed install', { timeout: 120000 }, async () => {
   const box = makeSandbox();
   fs.writeFileSync(path.join(box.kit, 'lib/open_dashboard.ps1'), 'Set-Content -LiteralPath (Join-Path $PSScriptRoot "opened") -Value 1\nexit 0\n');

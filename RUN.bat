@@ -271,7 +271,10 @@ set "WORKDIR=!BASE!"
 if not "!PROJ!"=="" set "WORKDIR=!BASE!\!PROJ!"
 if not exist "!WORKDIR!" goto :PROJ_MISSING
 cd /d "!WORKDIR!"
+if "!WRCMD!"=="dev" goto :RUN_CHECK
 if not "!WRCMD!"=="deploy" goto :RUN_NOW
+:RUN_CHECK
+set "KIT_CHECK_TASK=!WRCMD!"
 set "KIT_CHECK_DIR=!WORKDIR!"
 "!PS!" -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\lib\check_deploy.ps1"
 if errorlevel 1 goto :RUN_STOPPED

@@ -261,10 +261,15 @@ Resolve-Wrangler
                 Write-Host '  - 켜져 있는 동안 키보드 b = 브라우저 바로 열기.'
                 Write-Host '  - 멈추려면 키보드 x (또는 Ctrl+C). 멈춰야 다음으로 넘어갑니다.'
                 Write-Host ''
-                Invoke-Wr 'dev'
+                $env:KIT_CHECK_DIR = $wd
+                $env:KIT_CHECK_TASK = 'dev'
+                & (Join-Path $PSScriptRoot 'check_deploy.ps1')
+                if ($LASTEXITCODE -eq 0) {
+                    Invoke-Wr 'dev'
+                    Write-Host ''
+                    Write-Host '테스트가 잘 됐으면 → 다음은 [6] 인터넷에 올리기 입니다.' -ForegroundColor Green
+                }
                 Pop-Location
-                Write-Host ''
-                Write-Host '테스트가 잘 됐으면 → 다음은 [6] 인터넷에 올리기 입니다.' -ForegroundColor Green
             }
             Pause-Back
         }
@@ -275,6 +280,7 @@ Resolve-Wrangler
             $wd = Pick-Project
             if ($wd) {
                 $env:KIT_CHECK_DIR = $wd
+                $env:KIT_CHECK_TASK = 'deploy'
                 & (Join-Path $PSScriptRoot 'check_deploy.ps1')
                 if ($LASTEXITCODE -eq 0) {
                     Push-Location $wd
