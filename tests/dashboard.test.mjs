@@ -229,7 +229,10 @@ test('dashboard server', { timeout: 240000 }, async (t) => {
       fs.writeFileSync(env, text);
       assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile', JSON.stringify(text));
     }
-    fs.writeFileSync(env, 'MY_SETTING=1\nMY_CF_NOTE=2\n# CLOUDFLARE_ENV=prod\n');
+    // A UTF-16 mark in front must not hide the plain text after it.
+    fs.writeFileSync(env, Buffer.concat([Buffer.from([0xff, 0xfe, 0x0a]), Buffer.from('CLOUDFLARE_ENV=prod\n')]));
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile');
+    fs.writeFileSync(env, '\ufeff# CLOUDFLARE_ENV=prod\nMY_SETTING=1\nMY_CF_NOTE=2\n# CLOUDFLARE_ENV=prod\n');
     assert.equal((await s.run({ act: 'deploy', project: 'other-acc' })).ok, true);
   });
 

@@ -200,7 +200,9 @@ function Test-KitEnvOverride([string]$dir) {
             if ($f.Name -eq '.env.example') { continue }
             # Wrangler 의 읽기 방식(여러 줄에 걸친 '=', 특수 줄바꿈)을 흉내 내지 않고,
             # 주석이 아닌 곳에 이름이 보이기만 하면 멈춥니다.
-            foreach ($line in ([IO.File]::ReadAllText($f.FullName) -split '[\r\n\u2028\u2029]')) {
+            # 파일 앞 표시(BOM)를 보고 다른 글자로 해석하지 않도록, Wrangler 처럼 UTF-8 로만 읽습니다.
+            $text = (New-Object Text.UTF8Encoding($false)).GetString([IO.File]::ReadAllBytes($f.FullName)).TrimStart([char]0xFEFF)
+            foreach ($line in ($text -split '[\r\n\u2028\u2029]')) {
                 if ($line -match '^\s*#') { continue }
                 if ($line -match '(?<![A-Za-z0-9_.-])(CLOUDFLARE_|CF_|WRANGLER_)') { return $true }
             }
