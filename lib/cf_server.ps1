@@ -222,34 +222,12 @@ function Get-State {
     }
 }
 
-# 배포 전에 확인하는 것들: 설정, 올릴 폴더의 파일, 비밀 파일, 배포 전 명령.
+# 공용 검사에 대시보드의 조건(목록에 있는 프로젝트 · 올바른 이름)을 더합니다.
 function Get-ProjectFacts([string]$project) {
     $dir = Resolve-KitProject $kit $project
     if (-not $dir) { return @{ err = 'project' } }
-    $type = Get-KitConfigType $dir
-    if ($type -ne 'wrangler') { return @{ err = $(if ($type -eq 'cf') { 'cfproject' } else { 'noconfig' }) } }
-    $env:Path = Get-KitFreshPath
-    $node = Get-KitNode
-    $wr = Get-KitWrangler
-    if (-not $node.ok) { return @{ err = 'node' } }
-    if (-not $wr) { return @{ err = 'nowrangler' } }
-    $cfg = Get-KitConfig $node $wr $dir $PSScriptRoot
-    if (-not $cfg) { return @{ err = 'config' } }
-    $name = [string]$cfg.name
-    if (-not (Test-KitName $name)) { return @{ err = 'name' } }
-    $facts = @{ err = ''; dir = $dir; node = $node; wr = $wr; name = $name; build = [string]$cfg.build
-        assets = ''; files = @(); fileCount = 0; secrets = @(); partial = $false }
-    if ($cfg.assetsDir) {
-        $a = [string]$cfg.assetsDir
-        $facts.assets = $a
-        if (Test-Path -LiteralPath $a -PathType Container) {
-            $s = Find-KitSecrets $a
-            $facts.fileCount = $s.files.Count
-            $facts.files = @($s.files | Select-Object -First 200)
-            $facts.secrets = @($s.secrets | Select-Object -First 20)
-            $facts.partial = $s.partial
-        }
-    }
+    $facts = Get-KitProjectCheck $dir $PSScriptRoot
+    if (-not $facts.err -and -not (Test-KitName $facts.name)) { return @{ err = 'name' } }
     return $facts
 }
 
@@ -303,12 +281,15 @@ function Handle-Run($ctx, $body) {
             $f = Get-ProjectFacts ([string]$body.project)
             if ($f.err) { Send-Err $ctx $f.err; return }
             $meta = @{ project = [string]$body.project; name = $f.name; account = $script:account }
-            if ($act -ceq 'history') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name)) $f.dir $meta; break }
+            # 검사한 설정 파일을 그대로 쓰게 합니다(파일 이름은 정해진 세 가지 중 하나).
+            $conf = ' --config ' + $f.config
+            if ($act -ceq 'history') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + $conf)) $f.dir $meta; break }
             if ($script:auth -and @($script:auth.accounts).Count -gt 1 -and -not $script:account -and $act -cne 'preview') { Send-Err $ctx 'account'; return }
             if ($act -ceq 'exists') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + ' --json')) $base $meta; break }
             # 연습 배포와 배포는 설정에 적힌 '배포 전 명령'을 실제로 실행하므로 동의가 필요합니다.
             if ($f.build -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = $f.build } 409; return }
-            if ($act -ceq 'preview') { $ok = Start-Run $act @(New-Line $node.path $wr.js 'deploy --dry-run') $f.dir $meta; break }
+            if ($act -ceq 'preview') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deploy --dry-run' + $conf)) $f.dir $meta; break }
+            if ($f.blocked) { Send-Err $ctx $f.blocked; return }
             if ($f.secrets.Count -gt 0) { Send-Json $ctx @{ err = 'secrets'; files = @($f.secrets) } 409; return }
             if ($f.partial) { Send-Err $ctx 'partial'; return }
             $rec = (Get-KitRecords $kit)[[string]$body.project]
@@ -316,7 +297,7 @@ function Handle-Run($ctx, $body) {
             if (-not $own -and $script:checked[$f.name] -cne 'free' -and -not (($body.overwrite -is [bool]) -and $body.overwrite)) {
                 Send-Json $ctx @{ err = 'check'; state = [string]$script:checked[$f.name]; name = $f.name } 409; return
             }
-            $ok = Start-Run $act @(New-Line $node.path $wr.js 'deploy --strict') $f.dir $meta
+            $ok = Start-Run $act @(New-Line $node.path $wr.js ('deploy --strict' + $conf)) $f.dir $meta
         }
         default { Send-Err $ctx 'act' 400; return }
     }
@@ -356,7 +337,7 @@ function Handle-Api($ctx, [string]$path, $req) {
         '/api/project' {
             $f = Get-ProjectFacts ([string]$body.project)
             if ($f.err) { Send-Err $ctx $f.err; return }
-            Send-Json $ctx @{ name = $f.name; build = $f.build; assets = $f.assets; fileCount = $f.fileCount
+            Send-Json $ctx @{ name = $f.name; build = $f.build; blocked = $f.blocked; assets = $f.assets; fileCount = $f.fileCount
                 files = @($f.files); secrets = @($f.secrets); partial = $f.partial }
             return
         }
@@ -373,7 +354,10 @@ function Handle-Api($ctx, [string]$path, $req) {
             $argLine = '-NoProfile -ExecutionPolicy Bypass -NoExit -File "' + (Join-Path $PSScriptRoot 'console_task.ps1') + '" -Task ' + $task
             if ($task -ceq 'dev') {
                 $project = [string]$body.project
-                if (-not (Resolve-KitProject $kit $project)) { Send-Err $ctx 'project'; return }
+                $f = Get-ProjectFacts $project
+                if ($f.err) { Send-Err $ctx $f.err; return }
+                # 'dev' 도 설정에 적힌 명령을 실행하므로 같은 동의가 필요합니다.
+                if ($f.build -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = $f.build } 409; return }
                 $argLine += ' -Project "' + $project + '"'
             }
             Start-Process -FilePath $ps -ArgumentList $argLine -WorkingDirectory $env:SystemRoot

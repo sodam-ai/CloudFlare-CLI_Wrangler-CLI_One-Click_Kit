@@ -8,6 +8,8 @@ $script:KitMinNode = [version]'22.19.0'
 $env:NoDefaultCurrentDirectoryInExePath = '1'
 # 키트를 거쳐 실행할 때는 사용 정보 전송을 끕니다.
 $env:WRANGLER_SEND_METRICS = 'false'
+# 이 값이 남아 있으면 검사한 것과 다른 설정 구역이 배포될 수 있습니다.
+$env:CLOUDFLARE_ENV = $null
 
 # 방금 설치한 도구가 보이도록 PATH 를 다시 읽습니다. 지금 PATH 가 항상 먼저입니다.
 function Get-KitFreshPath {
@@ -76,10 +78,16 @@ function Get-KitProjectsDir([string]$kit) {
 # Cloudflare Worker 이름 규칙: 영어 소문자 · 숫자 · 붙임표, 63자까지.
 function Test-KitName([string]$name) { return ($name -cmatch '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\z') }
 
+function Get-KitConfigFiles([string]$dir) {
+    return @('wrangler.json', 'wrangler.jsonc', 'wrangler.toml' | Where-Object { Test-Path -LiteralPath (Join-Path $dir $_) })
+}
+
+# 'wrangler' 만 배포할 수 있습니다. 검사한 설정과 다른 설정이 쓰일 수 있는 폴더는 거절합니다.
 function Get-KitConfigType([string]$dir) {
-    foreach ($f in 'wrangler.jsonc', 'wrangler.json', 'wrangler.toml') {
-        if (Test-Path -LiteralPath (Join-Path $dir $f)) { return 'wrangler' }
-    }
+    $files = @(Get-KitConfigFiles $dir)
+    if ($files.Count -gt 1) { return 'multi' }
+    if (Test-Path -LiteralPath (Join-Path $dir '.wrangler\deploy\config.json')) { return 'redirect' }
+    if ($files.Count -eq 1) { return 'wrangler' }
     if (Test-Path -LiteralPath (Join-Path $dir 'cloudflare.config.ts')) { return 'cf' }
     return 'none'
 }
@@ -153,14 +161,49 @@ function Find-KitSecrets([string]$dir, [int]$limit = 20000) {
 # 설정 파일에서 이름 · 올릴 폴더 · 배포 전 명령을 읽습니다(읽지 못하면 $null).
 function Get-KitConfig($node, $wrangler, [string]$projectDir, [string]$libDir) {
     if (-not $node.path -or -not $wrangler) { return $null }
+    $file = @(Get-KitConfigFiles $projectDir)[0]
+    if (-not $file) { return $null }
     try {
-        $out = & $node.path (Join-Path $libDir 'read_config.js') $wrangler.dir $projectDir 2>$null
+        $out = & $node.path (Join-Path $libDir 'read_config.js') $wrangler.dir (Join-Path $projectDir $file) 2>$null
         if ($LASTEXITCODE -ne 0) { return $null }
         $line = @($out) | Where-Object { $_ -like 'KITCONFIG:*' } | Select-Object -Last 1
         if (-not $line) { return $null }
         $b64 = $line.Substring(10)
         return ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)) | ConvertFrom-Json)
     } catch { return $null }
+}
+
+# 배포·연습 전에 확인하는 것: 쓸 설정 파일, 공개될 파일, 비밀 파일, 배포 전 명령.
+#   err     = 이 폴더로는 아무것도 하지 않음
+#   blocked = 연습·테스트는 되지만 올리지 않음 (공개될 파일을 미리 확인할 수 없음)
+function Get-KitProjectCheck([string]$dir, [string]$libDir) {
+    $type = Get-KitConfigType $dir
+    $codes = @{ multi = 'multiconfig'; redirect = 'redirect'; cf = 'cfproject'; none = 'noconfig' }
+    if ($type -ne 'wrangler') { return @{ err = $codes[$type] } }
+    $env:Path = Get-KitFreshPath
+    $node = Get-KitNode
+    $wr = Get-KitWrangler
+    if (-not $node.ok) { return @{ err = 'node' } }
+    if (-not $wr) { return @{ err = 'nowrangler' } }
+    $cfg = Get-KitConfig $node $wr $dir $libDir
+    if (-not $cfg) { return @{ err = 'config' } }
+    if ($cfg.legacySite) { return @{ err = 'legacy' } }
+    $check = @{ err = ''; blocked = ''; dir = $dir; node = $node; wr = $wr; name = [string]$cfg.name; build = [string]$cfg.build
+        config = @(Get-KitConfigFiles $dir)[0]; assets = ''; files = @(); fileCount = 0; secrets = @(); partial = $false }
+    if ($cfg.assetsDir) {
+        $a = [string]$cfg.assetsDir
+        $check.assets = $a
+        if (Test-Path -LiteralPath $a -PathType Container) {
+            $s = Find-KitSecrets $a
+            $check.fileCount = $s.files.Count
+            $check.files = @($s.files | Select-Object -First 200)
+            $check.secrets = @($s.secrets | Select-Object -First 20)
+            $check.partial = $s.partial
+        } else { $check.blocked = 'noassets' }
+        # 배포 전 명령이 공개 폴더를 다시 만들 수 있으면 미리 본 파일이 올라간다는 보장이 없습니다.
+        if ($check.build) { $check.blocked = 'buildassets' }
+    }
+    return $check
 }
 
 # 배포 기록: my-workers\.published.json (프로젝트 폴더 밖이라 함께 올라가지 않습니다).

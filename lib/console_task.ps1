@@ -28,9 +28,11 @@ if ($Task -eq 'login') {
 }
 $dir = Resolve-KitProject $kit $Project
 if (-not $dir) { Write-Host '프로젝트 폴더를 찾지 못했어요.' -ForegroundColor Red; return }
+if ((Get-KitConfigType $dir) -ne 'wrangler') { Write-Host '이 폴더의 설정으로는 켤 수 없어요.' -ForegroundColor Red; return }
+$config = @(Get-KitConfigFiles $dir)[0]
 Set-Location -LiteralPath $dir
 Write-Host ('내 PC에서만 켜 봅니다: ' + $Project) -ForegroundColor Cyan
 Write-Host '  - 화면에 http://localhost:... 주소가 나오면 b 를 눌러 브라우저로 여세요.'
 Write-Host '  - 멈추려면 x (또는 이 창 닫기).'
 Write-Host ''
-& $node.path $wr.js dev
+& $node.path $wr.js dev --config $config

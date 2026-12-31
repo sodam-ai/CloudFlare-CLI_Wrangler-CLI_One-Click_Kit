@@ -153,7 +153,12 @@
     exists: '같은 이름의 폴더가 이미 있어요.',
     account: '계정이 여러 개예요. "지금 할 일"에서 계정을 먼저 골라 주세요.',
     partial: '올릴 폴더의 파일을 다 확인하지 못해서 멈췄어요. 파일 수를 줄여 주세요.',
-    nourl: '올린 주소 기록이 없어요.'
+    nourl: '올린 주소 기록이 없어요.',
+    multiconfig: '설정 파일이 두 개 이상이에요. wrangler.jsonc 하나만 남겨 주세요.',
+    redirect: '다른 설정으로 바꿔 배포하는 파일(.wrangler/deploy/config.json)이 있어요. "전체 메뉴"를 써 주세요.',
+    legacy: '옛 방식(site) 설정은 올릴 파일을 확인할 수 없어요. "전체 메뉴"를 써 주세요.',
+    buildassets: '배포 전 명령이 공개 파일을 만드는 프로젝트라 미리 확인할 수 없어요. "전체 메뉴"를 써 주세요.',
+    noassets: '설정에 적힌 올릴 폴더가 없어요.'
   };
   var REASONS = {
     subdomain: '계정에 인터넷 주소(workers.dev)가 아직 없어요. 아래 버튼으로 Cloudflare 화면(Workers & Pages)을 한 번 열면 만들어져요. 그다음 다시 올려 주세요.',
@@ -290,12 +295,22 @@
   function startDeploy(project) {
     api('/api/project', { project: project }).then(function (f) {
       if (f.err) { fail(f); return; }
+      if (f.blocked) { fail({ err: f.blocked }); return; }
       var nodes = [el('p', '"' + f.name + '" 를 인터넷에 올립니다. 누구나 주소로 볼 수 있게 됩니다.')];
       if (f.assets) {
         nodes.push(el('p', '공개되는 파일 ' + f.fileCount + '개' + (f.fileCount > f.files.length ? ' (앞의 ' + f.files.length + '개만 표시)' : ''), 'sub'));
         nodes.push(list(f.files));
       }
       ask('인터넷에 올릴까요?', nodes, '올리기').then(function (yes) { if (yes) run({ act: 'deploy', project: project }); });
+    });
+  }
+
+  function startDev(body) {
+    api('/api/console', body).then(function (r) {
+      if (r.ok) return;
+      if (r.err !== 'build') { fail(r); return; }
+      ask('먼저 실행되는 명령이 있어요', [el('p', '이 프로젝트를 켜면 아래 명령이 내 PC에서 실행돼요. 직접 적었거나 믿는 것일 때만 계속하세요.'), el('pre', r.command)], '실행하고 계속')
+        .then(function (yes) { if (yes) { body.allowBuild = true; startDev(body); } });
     });
   }
 
@@ -309,13 +324,11 @@
       d.appendChild(el('div', p.name, 'title'));
       if (p.url) d.appendChild(el('div', '올린 주소: ' + p.url + ' (' + p.when + ')', 'url sub'));
       var row = el('div', undefined, 'row');
-      var dev = btn('내 PC에서 보기', function () {
-        api('/api/console', { task: 'dev', project: p.name }).then(function (r) { if (!r.ok) fail(r); });
-      });
+      var dev = btn('내 PC에서 보기', function () { startDev({ task: 'dev', project: p.name }); });
       var pre = btn('연습', function () { run({ act: 'preview', project: p.name }); });
       var dep = btn('인터넷에 올리기', function () { startDeploy(p.name); }, 'primary');
       var hist = btn('기록', function () { run({ act: 'history', project: p.name }); });
-      dev.disabled = !state.wrangler;
+      dev.disabled = !state.wrangler || p.type !== 'wrangler';
       pre.disabled = !ready || p.type !== 'wrangler';
       dep.disabled = !ready || p.type !== 'wrangler' || !state.auth.loggedIn;
       hist.disabled = !ready || p.type !== 'wrangler' || !state.auth.loggedIn;
@@ -324,7 +337,7 @@
       if (p.url) row.appendChild(btn('사이트 열기', function () { api('/api/open', { kind: 'site', project: p.name }); }));
       row.appendChild(btn('폴더', function () { api('/api/open', { kind: 'folder', project: p.name }); }));
       d.appendChild(row);
-      if (p.type !== 'wrangler') d.appendChild(el('p', p.type === 'cf' ? ERRORS.cfproject : ERRORS.noconfig, 'sub warn'));
+      if (p.type !== 'wrangler') d.appendChild(el('p', ERRORS[{ cf: 'cfproject', multi: 'multiconfig', redirect: 'redirect' }[p.type] || 'noconfig'], 'sub warn'));
       box.appendChild(d);
     });
   }
