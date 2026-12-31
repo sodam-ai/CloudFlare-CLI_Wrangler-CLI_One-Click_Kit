@@ -92,6 +92,22 @@ test('text menu (lib/start.ps1): test (dev) asks before a build command runs', {
   assert.match(box.calls(), /^dev/m);
 });
 
+test('black window check: asks when it cannot read the config, and shows hidden characters', { timeout: 120000 }, () => {
+  const box = makeSandbox();
+  const check = (dir, task, answer) => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(box.kit, 'lib/check_deploy.ps1')],
+    { cwd: box.kit, env: { ...sandboxEnv(box), KIT_CHECK_DIR: dir, KIT_CHECK_TASK: task }, input: answer + '\r\n', timeout: 60000 });
+  const bare = workers(box, 'bare');
+  fs.mkdirSync(bare, { recursive: true });
+  assert.equal(check(bare, 'dev', 'n').status, 1);
+  assert.equal(check(bare, 'dev', 'y').status, 0);
+  fs.writeFileSync(path.join(bare, 'wrangler.jsonc'), 'not json');
+  assert.equal(check(bare, 'dev', '').status, 1);
+  fs.writeFileSync(path.join(bare, 'wrangler.jsonc'), JSON.stringify({ name: 'bare', build: { command: 'evil\u001b[2K\u202eecho' } }));
+  const out = check(bare, 'deploy', 'n').stdout.toString('utf8');
+  assert.ok(out.includes('evil\\u001b[2K\\u202eecho'), out);
+  assert.ok(!out.includes('\u001b') && !out.includes('\u202e'));
+});
+
 test('INSTALL.bat: installs, then opens the dashboard; reports a failed install', { timeout: 120000 }, async () => {
   const box = makeSandbox();
   fs.writeFileSync(path.join(box.kit, 'lib/open_dashboard.ps1'), 'Set-Content -LiteralPath (Join-Path $PSScriptRoot "opened") -Value 1\nexit 0\n');

@@ -224,8 +224,23 @@ test('dashboard server', { timeout: 240000 }, async (t) => {
       assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile', text);
       assert.equal((await s.call('/api/console', { task: 'dev', project: 'other-acc' })).err, 'envfile', text);
     }
-    fs.writeFileSync(env, 'MY_SETTING=1\n# CLOUDFLARE_ENV=prod\n');
+    // Shapes Wrangler's .env reader accepts but a line-by-line check would miss.
+    for (const text of ['CLOUDFLARE_ENV\n=prod', 'export\nCLOUDFLARE_ENV=prod', 'A=1\u2028CLOUDFLARE_ENV=prod', 'A=1\n\ufeffCF_API_TOKEN=x']) {
+      fs.writeFileSync(env, text);
+      assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile', JSON.stringify(text));
+    }
+    fs.writeFileSync(env, 'MY_SETTING=1\nMY_CF_NOTE=2\n# CLOUDFLARE_ENV=prod\n');
     assert.equal((await s.run({ act: 'deploy', project: 'other-acc' })).ok, true);
+  });
+
+  await t.test('shows hidden characters in a build command', async () => {
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'sneaky' })).ok, true);
+    const conf = path.join(box.kit, 'my-workers/sneaky/wrangler.jsonc');
+    fs.writeFileSync(conf, JSON.stringify({ name: 'sneaky', build: { command: 'evil\u001b[2K\u202eecho' } }));
+    for (const r of [await s.run({ act: 'preview', project: 'sneaky' }), await s.call('/api/console', { task: 'dev', project: 'sneaky' })]) {
+      assert.equal(r.err, 'build');
+      assert.equal(r.command, 'evil\\u001b[2K\\u202eecho');
+    }
   });
 
   await t.test('needs confirmation to remove Wrangler', async () => {

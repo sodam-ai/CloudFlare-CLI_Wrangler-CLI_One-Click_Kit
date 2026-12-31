@@ -17,8 +17,9 @@ if (-not $dir) { Stop-Deploy '확인할 폴더가 없어 멈췄어요. / No fold
 $c = Get-KitProjectCheck $dir $PSScriptRoot
 # 내 PC 테스트(dev)는 올리지 않으므로, 명령이 실행될 때만 묻습니다.
 if ($env:KIT_CHECK_TASK -eq 'dev') {
-    if ($c.err -and @('noconfig', 'node', 'nowrangler') -notcontains $c.err) { Confirm-Run '설정을 미리 확인할 수 없어요. 설정에 적힌 명령이 실행될 수 있습니다. / Could not check the config; a command in it may run.' }
-    elseif (-not $c.err -and $c.build) { Confirm-Run ('켜면 이 명령이 실행돼요 / This command will run: ' + $c.build) }
+    # 설정을 읽어 '실행할 명령이 없다'고 확인된 때에만 묻지 않고 지나갑니다.
+    if ($c.err) { Confirm-Run '설정을 미리 확인할 수 없어요. 설정에 적힌 명령이 실행될 수 있습니다. / Could not check the config; a command in it may run.' }
+    elseif ($c.build) { Confirm-Run ('켜면 이 명령이 실행돼요 / This command will run: ' + (Get-KitShownText $c.build)) }
     exit 0
 }
 switch ($c.err) {
@@ -41,5 +42,5 @@ if ($c.secrets.Count -gt 0) {
     Stop-Deploy '폴더 밖으로 옮긴 뒤 다시 하세요. / Move them out of the folder, then retry.'
 }
 if ($c.partial) { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요. / Could not check every file.' }
-if ($c.build) { Confirm-Run ('올리기 전에 이 명령이 실행돼요 / This command runs first: ' + $c.build) }
+if ($c.build) { Confirm-Run ('올리기 전에 이 명령이 실행돼요 / This command runs first: ' + (Get-KitShownText $c.build)) }
 exit 0

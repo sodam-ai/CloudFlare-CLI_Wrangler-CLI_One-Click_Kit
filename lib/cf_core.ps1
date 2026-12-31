@@ -187,14 +187,22 @@ function Get-KitConfig($node, $wrangler, [string]$projectDir, [string]$libDir) {
     } catch { return $null }
 }
 
+# 확인창에 보여 줄 글에서, 눈에 안 보이거나 글 순서를 바꾸는 문자를 드러냅니다.
+function Get-KitShownText([string]$text) {
+    return [regex]::Replace($text, '[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]', [Text.RegularExpressions.MatchEvaluator] { param($m) '\u{0:x4}' -f [int][char]$m.Value })
+}
+
 # Wrangler 는 프로젝트의 .env 파일도 읽습니다. 로그인·계정·설정 구역을 바꾸는 값이 있으면
 # 확인한 것과 다르게 올라갈 수 있습니다. 읽지 못해도 있는 것으로 봅니다.
 function Test-KitEnvOverride([string]$dir) {
     try {
         foreach ($f in @(Get-ChildItem -LiteralPath $dir -Force -File -ErrorAction Stop | Where-Object { $_.Name -match '^\.env(\..+)?\z' })) {
             if ($f.Name -eq '.env.example') { continue }
-            foreach ($line in [IO.File]::ReadAllLines($f.FullName)) {
-                if ($line -match '^\s*(export\s+)?(CLOUDFLARE_|CF_|WRANGLER_)[\w.-]*\s*[=:]') { return $true }
+            # Wrangler 의 읽기 방식(여러 줄에 걸친 '=', 특수 줄바꿈)을 흉내 내지 않고,
+            # 주석이 아닌 곳에 이름이 보이기만 하면 멈춥니다.
+            foreach ($line in ([IO.File]::ReadAllText($f.FullName) -split '[\r\n\u2028\u2029]')) {
+                if ($line -match '^\s*#') { continue }
+                if ($line -match '(?<![A-Za-z0-9_.-])(CLOUDFLARE_|CF_|WRANGLER_)') { return $true }
             }
         }
     } catch { return $true }
