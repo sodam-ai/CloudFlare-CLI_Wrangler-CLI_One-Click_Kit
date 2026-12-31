@@ -33,7 +33,7 @@ Full step-by-step details are in **[GUIDE.en.md](./GUIDE.en.md)** (beginner guid
 - **Cloudflare** = a company that rents out servers worldwide, with a generous **free tier**.
 - **Workers** = tiny programs that run on those servers (e.g. a simple website or API).
 - **Wrangler** = the **command-line tool** that builds and publishes Workers.
-- **This kit** = a helper that turns Wrangler into a **press-a-number** menu.
+- **This kit** = a helper that turns Wrangler into a **click-a-button** window (screen text is in Korean).
 
 What you can do: Log in → make a tiny program → preview it on your PC → **publish it to a real internet address**.
 
@@ -47,7 +47,7 @@ What you can do: Log in → make a tiny program → preview it on your PC → **
 | **Internet** | Needed for install, login, deploy | Wi-Fi / LAN |
 | **Cloudflare account** | Free sign-up | https://dash.cloudflare.com/sign-up (email is enough) |
 | **Web browser** | The login window opens here | Edge/Chrome (already installed) |
-| **Node.js** | The part Wrangler runs on | **Auto-installed** — `INSTALL.bat` handles it if missing |
+| **Node.js** (22.19+) | The part Wrangler runs on | **Install button** in the window, or `INSTALL.bat` |
 
 > So the only thing you prepare yourself is a **free Cloudflare account**. The kit does the rest.
 
@@ -66,24 +66,15 @@ Files downloaded from the internet (GitHub, etc.) may be **locked** by Windows f
 
 ## 4. Quick Start (5 minutes)
 
-> Install once at the start; after that just remember **`START.bat`** (or **`시작하기.bat`**).
-
-**(1) Install — once at the very start**
-- Double-click `INSTALL.bat` → the black window runs by itself → when you see **"ALL DONE"**, it worked.
-- (If Node.js is missing, it tries to auto-install. When done, close the window and run `INSTALL.bat` once more.)
-
-**(2) Start — your everyday entry point**
-- Double-click `START.bat` → a guided menu appears.
-- **Arrow keys ↑ ↓ + ENTER**, or just press the number. **★ green = recommended now**, red = careful.
-
-**(3) Four steps in order (the ★ guides you)**
+**Double-click `START.bat`** (`시작하기.bat` is the same). The **dashboard window** opens and its "what to do now" box points to the next button.
 
 ```
-   [2] Log in  →  [4] New project  →  [5] Test  →  [6] Deploy to the internet
-   (browser login)  (create tiny program)  (preview on PC)   (publish to a real URL)
+ (install if needed) → log in → create → preview on PC → deploy
 ```
 
-When done, the screen shows your address like **`https://...workers.dev`**. That's the finished result.
+You end with an address like **`https://...workers.dev`**. Secret files in the public folder block the deploy, and an existing name is never overwritten without asking.
+
+If a window cannot be opened, a keyboard menu opens in the black window instead.
 
 ---
 
@@ -91,15 +82,14 @@ When done, the screen shows your address like **`https://...workers.dev`**. That
 
 | Name | What it does | When |
 |---|---|---|
-| **START.bat** / **시작하기.bat** | Guided menu (recommended) | Always |
+| **START.bat** / **시작하기.bat** | Opens the dashboard window (recommended) | Always |
 | **INSTALL.bat** | Installs Wrangler (+Node.js auto) | Once, at the start |
 | **RUN.bat** | Full menu (21 items: KV·D1·R2…, EN+KR) | Once comfortable |
 | **UNINSTALL.bat** | Safely removes the tool | When removing |
-| `lib\start.ps1` | The actual Korean/English menu (PowerShell) | (automatic) |
+| `lib\` | Dashboard, keyboard menu, project templates | (automatic) |
 | `my-workers\` | **Where your projects are saved** | (auto-created) |
-| `_backup\` | Backup of older .bat files | (kept for safety) |
 
-> In daily use, just remember **`START.bat`**. Inside it, item 8 opens RUN.bat (full menu), item 9 opens the remove screen.
+> In daily use, just remember **`START.bat`**. The full menu (RUN.bat) and removal are under "도구" (tools) in the window.
 
 ---
 
@@ -118,23 +108,19 @@ Each PDF has the same name with a `.pdf` extension, in the same folder. **MD and
 
 ---
 
-## 7. Common menu items & commands
+## 7. Common buttons & commands
 
-Numbers refer to `START.bat` / `시작하기.bat` (the guided menu).
+| Button | Actual Wrangler command |
+|---|---|
+| 로그인하기 (log in) | `wrangler login` |
+| 만들기 (create) | Copies a template from the kit (nothing downloaded) |
+| 내 PC에서 보기 (preview) | `wrangler dev` |
+| 연습 (dry run) | `wrangler deploy --dry-run` |
+| 인터넷에 올리기 (deploy) | `wrangler deploy --strict` |
+| 기록 (history) | `wrangler deployments list` |
+| 로그아웃 (log out) | `wrangler logout` |
 
-| No. | What it does | Actual Wrangler command |
-|---|---|---|
-| 1 | Check version | `wrangler --version` |
-| 2 | Log in | `wrangler login` |
-| 3 | My account | `wrangler whoami` |
-| 4 | New project | `npm create cloudflare@latest` |
-| 5 | Test on my PC | `wrangler dev` |
-| 6 | Deploy to internet | `wrangler deploy` |
-| 7 | Log out | `wrangler logout` |
-| 8 | Open full menu | (RUN.bat) |
-| 9 | Remove this tool | (UNINSTALL.bat) |
-
-> You never need to type commands. The table is just for reference. The full 21-item menu (KV·D1·R2·secrets·Pages) is explained in **[GUIDE.en.md](./GUIDE.en.md)**.
+> KV, D1, R2, secrets, Pages, rollback and delete are under **"전체 메뉴 (검은 창)"** (full menu). See **[GUIDE.en.md](./GUIDE.en.md)**.
 
 ---
 
@@ -144,10 +130,10 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 
 | Symptom | Fix |
 |---|---|
-| "Node.js is not on this computer" | `INSTALL.bat` auto-installs → close window, run again |
-| "not authenticated / not logged in" | Menu **2 (Log in)** first |
-| Browser doesn't open during login | Copy the **http address** in the black window into your browser |
-| Korean shows as boxes/question marks | Use **`START.bat` (arrow menu)** for clear text |
+| Node.js missing or too old | **Node.js 설치** button, or the newest LTS from nodejs.org |
+| Not logged in | **로그인하기** → Allow in the browser |
+| No workers.dev address yet | **Cloudflare 화면 열기** → deploy again |
+| Window does not open | Check Edge/Chrome. The keyboard menu works too |
 
 More cases are in the "Troubleshooting" table of **[GUIDE.en.md](./GUIDE.en.md)**.
 
@@ -155,7 +141,8 @@ More cases are in the "Troubleshooting" table of **[GUIDE.en.md](./GUIDE.en.md)*
 
 ## 9. Safety & privacy
 
-- The kit installs **only the Wrangler program** on your PC. **It sends nothing outside.**
+- The kit installs only **Wrangler** (and **Node.js** if missing). It collects and sends nothing of its own; there are only the downloads (nodejs.org, npm) and the traffic with Cloudflare.
+- The dashboard uses an address reachable **only from your PC**. Commands run through the kit turn Wrangler usage statistics off.
 - Your Cloudflare login is stored **only on your computer** (the `.wrangler` folder).
 - Uninstalling keeps **Node.js and your projects (`my-workers`)**.
 - There are **no hardcoded secrets** (passwords/keys) inside the `.bat` files.
@@ -171,9 +158,9 @@ More cases are in the "Troubleshooting" table of **[GUIDE.en.md](./GUIDE.en.md)*
 - **Commercial use, modification, and redistribution are all allowed**, provided you follow Apache-2.0:
   (a) include a copy of the **LICENSE**, (b) **state changes** to modified files, (c) keep existing **copyright/trademark/attribution notices**, (d) include the **NOTICE**.
 
-**Wrangler / create-cloudflare (made by Cloudflare)**
+**Wrangler (made by Cloudflare)**
 - License: **MIT OR Apache-2.0** (per the npm registry, verified).
-- This kit **does not bundle or redistribute** Wrangler. `INSTALL.bat` downloads it **directly from the official npm registry to your PC**.
+- This kit **does not bundle or redistribute** Wrangler. Installing downloads it **directly from the official npm registry to your PC**.
 
 **Trademarks (important)**
 - "Cloudflare", "Workers", and "Wrangler" are **trademarks of Cloudflare, Inc.**
