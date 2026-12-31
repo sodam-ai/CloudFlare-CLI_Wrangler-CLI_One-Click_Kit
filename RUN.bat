@@ -1,6 +1,9 @@
 @echo off
 chcp 949 >nul
 setlocal EnableDelayedExpansion
+set "NoDefaultCurrentDirectoryInExePath=1"
+set "CLOUDFLARE_ENV="
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 title Wrangler Toolkit - Menu
 
 REM ==================================================
@@ -22,7 +25,7 @@ if defined NPM_PREFIX set "PATH=!NPM_PREFIX!;%PATH%"
 
 set "WR=wrangler"
 where wrangler >nul 2>&1
-if %ERRORLEVEL% NEQ 0 set "WR=npx -y wrangler"
+if %ERRORLEVEL% NEQ 0 goto :NO_WRANGLER
 
 set "BASE=%SCRIPT_DIR%\my-workers"
 if not exist "!BASE!" mkdir "!BASE!"
@@ -154,8 +157,14 @@ echo.
 echo ===== Log Out  /  로그아웃 =====
 echo.
 call !WR! logout
+if errorlevel 1 goto :LOGOUT_FAIL
 echo.
 echo You are now logged out.  (로그아웃 되었습니다.)
+goto :LOGOUT_END
+:LOGOUT_FAIL
+echo.
+echo Log out did not finish. Check the message above.  /  로그아웃이 안 됐어요. 위 안내를 확인하세요.
+:LOGOUT_END
 echo.
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to go back  /  ENTER 누르면 메뉴로: "
@@ -178,26 +187,9 @@ echo.
 echo ===== New Worker Project  /  새 프로젝트 만들기 =====
 echo Your project will be made inside the "my-workers" folder.
 echo 프로젝트는 "my-workers" 폴더 안에 만들어집니다.
-echo A few questions may appear - just press ENTER for the defaults.
-echo 질문이 나오면 그냥 ENTER 를 눌러 기본값으로 진행하세요.
 echo.
-set "PNAME="
-set /p "PNAME=Project name  /  프로젝트 이름: "
-if "!PNAME!"=="" goto :C_INIT_CANCEL
-cd /d "!BASE!"
-call npm create cloudflare@latest -- "!PNAME!"
-cd /d "%SCRIPT_DIR%"
+"!PS!" -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\lib\new_project.ps1"
 echo.
-echo Done. Your new project is inside "my-workers".
-echo 완료. 새 프로젝트가 "my-workers" 폴더 안에 있습니다.
-echo.
-set "RET_KEY="
-set /p "RET_KEY=Press ENTER to go back  /  ENTER 누르면 메뉴로: "
-goto :MENU
-
-:C_INIT_CANCEL
-echo.
-echo No name was typed. Going back.  (이름이 없어 돌아갑니다.)
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to go back  /  ENTER 누르면 메뉴로: "
 goto :MENU
@@ -278,10 +270,16 @@ set "WORKDIR=!BASE!"
 if not "!PROJ!"=="" set "WORKDIR=!BASE!\!PROJ!"
 if not exist "!WORKDIR!" goto :PROJ_MISSING
 cd /d "!WORKDIR!"
+if not "!WRCMD!"=="deploy" goto :RUN_NOW
+set "KIT_CHECK_DIR=!WORKDIR!"
+"!PS!" -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\lib\check_deploy.ps1"
+if errorlevel 1 goto :RUN_STOPPED
+:RUN_NOW
 echo.
 echo Running  /  실행 중: wrangler !WRCMD!
 echo.
 call !WR! !WRCMD!
+:RUN_STOPPED
 cd /d "%SCRIPT_DIR%"
 echo.
 set "RET_KEY="
@@ -401,6 +399,17 @@ echo Goodbye. Thanks for using the Wrangler Toolkit.
 echo 안녕히 가세요. 이용해 주셔서 고맙습니다.
 echo.
 exit /b 0
+
+:NO_WRANGLER
+cls
+echo.
+echo [PROBLEM] Wrangler is not installed yet.
+echo [문제] 아직 Wrangler 가 설치되지 않았습니다.
+echo Please run INSTALL.bat first.  /  먼저 INSTALL.bat 을 실행하세요.
+echo.
+set "RET_KEY="
+set /p "RET_KEY=Press ENTER to close  /  ENTER 누르면 닫힘: "
+exit /b 2
 
 :NO_NODE
 cls

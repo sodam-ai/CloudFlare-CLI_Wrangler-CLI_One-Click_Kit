@@ -1,6 +1,7 @@
 @echo off
 chcp 949 >nul
 setlocal EnableDelayedExpansion
+set "NoDefaultCurrentDirectoryInExePath=1"
 title Wrangler Toolkit - Remove
 
 REM ==================================================
@@ -36,6 +37,7 @@ if defined NPM_PREFIX set "PATH=!NPM_PREFIX!;%PATH%"
 echo.
 echo Removing Wrangler... please wait.  /  Wrangler 제거 중... 잠시만요.
 call npm uninstall -g wrangler
+if errorlevel 1 goto :REMOVE_FAIL
 echo.
 echo The Wrangler program has been removed.  /  Wrangler 프로그램을 지웠습니다.
 echo.
@@ -67,6 +69,15 @@ echo.
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to close  /  ENTER 누르면 닫힘: "
 exit /b 0
+
+:REMOVE_FAIL
+echo.
+echo [PROBLEM] Wrangler was NOT removed. Check the message above.
+echo [문제] Wrangler 를 지우지 못했습니다. 위 안내를 확인하세요. 로그인 정보도 그대로입니다.
+echo.
+set "RET_KEY="
+set /p "RET_KEY=Press ENTER to close  /  ENTER 누르면 닫힘: "
+exit /b 3
 
 :CANCELLED
 echo.

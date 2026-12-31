@@ -1,0 +1,30 @@
+﻿# 배포 전 확인. 확인할 수 없거나 위험하면 멈춥니다. 종료 코드 1 = 멈춤.
+# 확인할 폴더는 환경 변수 KIT_CHECK_DIR 로 받습니다. 인코딩: UTF-8 (BOM)
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+. (Join-Path $PSScriptRoot 'cf_core.ps1')
+
+function Stop-Deploy([string]$why) { Write-Host $why -ForegroundColor Red; exit 1 }
+
+$dir = $env:KIT_CHECK_DIR
+if (-not $dir) { Stop-Deploy '확인할 폴더가 없어 멈췄어요. / No folder to check.' }
+$c = Get-KitProjectCheck $dir $PSScriptRoot
+switch ($c.err) {
+    ''            {}
+    'noconfig'    { Stop-Deploy '설정 파일(wrangler.jsonc)이 없는 폴더예요. 프로젝트 폴더를 골라 주세요. / No config file in this folder.' }
+    'cfproject'   { Stop-Deploy '새 도구(cf) 방식 프로젝트라 여기서는 올리지 않아요. / This is a cf project.' }
+    'multiconfig' { Stop-Deploy '설정 파일이 두 개 이상이에요. 하나만 남겨 주세요. / More than one config file.' }
+    'redirect'    { Stop-Deploy '다른 설정으로 바꿔 배포하는 파일(.wrangler\deploy\config.json)이 있어 멈췄어요. / Redirected config.' }
+    'legacy'      { Stop-Deploy '옛 방식(site) 설정이라 파일을 확인할 수 없어요. / Legacy "site" setting.' }
+    'node'        { Stop-Deploy 'Node.js 가 없거나 오래됐어요. / Node.js missing or too old.' }
+    'nowrangler'  { Stop-Deploy 'Wrangler 가 없어요. / Wrangler is not installed.' }
+    default       { Stop-Deploy '설정 파일을 읽지 못해 멈췄어요. / Could not read the config file.' }
+}
+if ($c.blocked -eq 'buildassets') { Stop-Deploy '배포 전 명령이 공개 파일을 만드는 프로젝트라 미리 확인할 수 없어요. 명령 직접 입력(18번)을 쓰세요. / Built assets cannot be checked here.' }
+if ($c.blocked -eq 'noassets') { Stop-Deploy '올릴 폴더가 없어요. / The assets folder does not exist.' }
+if ($c.secrets.Count -gt 0) {
+    Write-Host '올릴 폴더에 비밀 파일이 있어 멈췄어요. 인터넷에 공개될 수 있습니다. / Secret files would be published:' -ForegroundColor Red
+    $c.secrets | ForEach-Object { Write-Host ('   - ' + $_) }
+    Stop-Deploy '폴더 밖으로 옮긴 뒤 다시 하세요. / Move them out of the folder, then retry.'
+}
+if ($c.partial) { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요. / Could not check every file.' }
+exit 0
