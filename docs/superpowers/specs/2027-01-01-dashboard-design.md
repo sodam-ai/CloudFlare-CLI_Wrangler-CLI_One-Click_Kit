@@ -18,7 +18,7 @@
 - 덮어쓰기 · 제거 · 빌드 명령 실행은 먼저 묻는다.
 
 ## 시험
-`node --test tests/dashboard.test.mjs tests/menu.test.mjs` (가짜 wrangler · npm 사용, 실제 계정에 접속하지 않음)
+`node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs` (가짜 wrangler · npm 사용, 실제 계정에 접속하지 않음)
 
 ## 아직 확인하지 않은 것
 실제 계정 로그인 · 배포, Node.js 가 없는 PC 의 설치, 한글 경로에서의 `wrangler dev`.

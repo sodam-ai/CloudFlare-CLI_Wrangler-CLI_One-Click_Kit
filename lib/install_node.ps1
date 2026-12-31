@@ -9,6 +9,7 @@ try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch {
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $Needs = [version]'22.19.0'
+. (Join-Path $PSScriptRoot 'cf_core.ps1')
 
 function Get-Json([string]$url) { return (Invoke-RestMethod -Uri $url -TimeoutSec 30) }
 function Get-Text([string]$url) { return [string](Invoke-RestMethod -Uri $url -TimeoutSec 30) }
@@ -30,17 +31,14 @@ function Set-UserPathFirst([string]$nodeDir, [string]$oldRoot) {
 }
 
 try {
-    foreach ($d in ((Get-MachinePath) -split ';')) {
-        if (-not $d) { continue }
-        $exe = Join-Path ([Environment]::ExpandEnvironmentVariables($d)) 'node.exe'
-        if (Test-Path -LiteralPath $exe) {
-            $v = [string](& $exe -v)
-            if ($v -match '^v(\d+\.\d+\.\d+)' -and [version]$Matches[1] -lt $Needs) {
-                Write-Host ("이미 설치된 오래된 Node.js($v)가 있어서 자동 설치로는 바뀌지 않아요.")
-                Write-Host 'nodejs.org 에서 LTS 설치 파일을 받아 업데이트해 주세요.'
-                exit 1
-            }
-            break
+    $exe = Find-KitFileIn ([Environment]::ExpandEnvironmentVariables((Get-MachinePath))) 'node.exe'
+    if ($exe) {
+        $v = ''
+        try { $v = [string](& $exe -v) } catch {}
+        if ($v -match '^v(\d+\.\d+\.\d+)' -and [version]$Matches[1] -lt $Needs) {
+            Write-Host ("이미 설치된 오래된 Node.js($v)가 있어서 자동 설치로는 바뀌지 않아요.")
+            Write-Host 'nodejs.org 에서 LTS 설치 파일을 받아 업데이트해 주세요.'
+            exit 1
         }
     }
 

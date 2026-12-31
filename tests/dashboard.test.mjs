@@ -177,6 +177,32 @@ test('dashboard server', { timeout: 240000 }, async (t) => {
     assert.equal(r.command, 'echo hi');
   });
 
+  await t.test('asks again after the login changes to another account', async () => {
+    box.setMode({});
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'mine-one' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'mine-one' })).exists, 'free');
+    assert.equal((await s.run({ act: 'deploy', project: 'mine-one' })).ok, true);
+    // Same account, published before: no question.
+    assert.equal((await s.run({ act: 'deploy', project: 'mine-one' })).ok, true);
+    box.setMode({ accounts: [{ id: 'b'.repeat(32), name: 'two' }], taken: true });
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    const before = box.calls().match(/^deploy --strict/gm).length;
+    assert.equal((await s.run({ act: 'deploy', project: 'mine-one' })).err, 'check');
+    assert.equal(box.calls().match(/^deploy --strict/gm).length, before);
+  });
+
+  await t.test('forgets a "name is free" answer when the login is checked again', async () => {
+    box.setMode({});
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'fresh-one' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'fresh-one' })).exists, 'free');
+    box.setMode({ accounts: [{ id: 'b'.repeat(32), name: 'two' }] });
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.run({ act: 'deploy', project: 'fresh-one' })).err, 'check');
+    box.setMode({});
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+  });
+
   await t.test('needs confirmation to remove Wrangler', async () => {
     assert.equal((await s.run({ act: 'remove-wrangler' })).err, 'confirm');
   });

@@ -16,6 +16,7 @@ $script:seq = 0
 $script:auth = $null         # whoami 결과
 $script:account = ''         # 고른 계정 ID
 $script:checked = @{}        # Worker 이름 -> free / taken / unknown
+$script:authAt = $null       # whoami 를 확인한 시각
 $script:mutex = New-Object Threading.Mutex($false, 'Local\SoDamCloudflareKitJob')
 $script:held = $false
 $script:connected = $false
@@ -65,6 +66,9 @@ function Complete-Run {
     switch ($r.act) {
         'whoami' {
             $script:auth = @{ known = $true; loggedIn = $false; email = ''; accounts = @() }
+            # 로그인이 바뀌었을 수 있으니, 예전에 확인한 이름 결과는 버립니다.
+            $script:checked = @{}
+            $script:authAt = $null
             $a = $text.IndexOf('{'); $b = $text.LastIndexOf('}')
             $o = $null
             if ($a -ge 0 -and $b -gt $a) { try { $o = $text.Substring($a, $b - $a + 1) | ConvertFrom-Json } catch {} }
@@ -74,6 +78,8 @@ function Complete-Run {
                     $script:auth.email = [string]$o.email
                     $script:auth.accounts = @(@($o.accounts) | Where-Object { $_ } | ForEach-Object { @{ id = [string]$_.id; name = [string]$_.name } })
                 }
+                if (@($script:auth.accounts | ForEach-Object { $_.id }) -cnotcontains $script:account) { $script:account = '' }
+                $script:authAt = Get-Date
                 $res.ok = $true
             } else {
                 # 인터넷 문제 등으로 확인하지 못한 것은 '로그아웃'으로 보이지 않게 합니다.
@@ -114,6 +120,7 @@ function Complete-Run {
             if (-not $res.ok) { $res.reason = Get-FailReason $text }
         }
         'install-node' {
+            if ($rc -eq 0) { $env:Path = Get-KitPathWithNewNode ([string][Environment]::GetEnvironmentVariable('Path', 'User')) }
             $env:Path = Get-KitFreshPath
             $res.ok = ($rc -eq 0 -and (Get-KitNode).ok)
         }
@@ -134,12 +141,20 @@ function Complete-Run {
         }
         'logout' {
             $res.ok = ($rc -eq 0)
-            if ($res.ok) { $script:auth = @{ known = $true; loggedIn = $false; email = ''; accounts = @() }; $script:account = ''; $script:checked = @{} }
+            if ($res.ok) { $script:auth = @{ known = $true; loggedIn = $false; email = ''; accounts = @() }; $script:account = ''; $script:checked = @{}; $script:authAt = $null }
         }
         default { if ($rc -ne 0) { $res.reason = Get-FailReason $text } }
     }
     $r.result = $res
     if ($script:held) { try { $script:mutex.ReleaseMutex() } catch {}; $script:held = $false }
+}
+
+# 지금 로그인에서 실제로 배포될 계정입니다. 확실하지 않으면 빈 값입니다.
+function Get-KitAccountId {
+    if ($script:account) { return $script:account }
+    $list = @($script:auth.accounts)
+    if ($list.Count -eq 1) { return [string]$list[0].id }
+    return ''
 }
 
 # cmd 줄 하나를 만듭니다. 값은 모두 고정 문자열이거나 형식을 검사한 값입니다.
@@ -280,7 +295,7 @@ function Handle-Run($ctx, $body) {
         { $_ -ceq 'preview' -or $_ -ceq 'deploy' -or $_ -ceq 'exists' -or $_ -ceq 'history' } {
             $f = Get-ProjectFacts ([string]$body.project)
             if ($f.err) { Send-Err $ctx $f.err; return }
-            $meta = @{ project = [string]$body.project; name = $f.name; account = $script:account }
+            $meta = @{ project = [string]$body.project; name = $f.name; account = (Get-KitAccountId) }
             # 검사한 설정 파일을 그대로 쓰게 합니다(파일 이름은 정해진 세 가지 중 하나).
             $conf = ' --config ' + $f.config
             if ($act -ceq 'history') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + $conf)) $f.dir $meta; break }
@@ -293,7 +308,10 @@ function Handle-Run($ctx, $body) {
             if ($f.secrets.Count -gt 0) { Send-Json $ctx @{ err = 'secrets'; files = @($f.secrets) } 409; return }
             if ($f.partial) { Send-Err $ctx 'partial'; return }
             $rec = (Get-KitRecords $kit)[[string]$body.project]
-            $own = ($rec -and [string]$rec.name -ceq $f.name -and [string]$rec.account -ceq $script:account)
+            # '내가 올린 것'은 방금 확인한 계정과 기록의 계정이 같을 때만 인정합니다.
+            $id = Get-KitAccountId
+            $fresh = ($script:authAt -and ((Get-Date) - $script:authAt).TotalSeconds -lt 120)
+            $own = ($fresh -and $id -and $rec -and [string]$rec.name -ceq $f.name -and [string]$rec.account -ceq $id)
             if (-not $own -and $script:checked[$f.name] -cne 'free' -and -not (($body.overwrite -is [bool]) -and $body.overwrite)) {
                 Send-Json $ctx @{ err = 'check'; state = [string]$script:checked[$f.name]; name = $f.name } 409; return
             }

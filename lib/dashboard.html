@@ -301,7 +301,15 @@
         nodes.push(el('p', '공개되는 파일 ' + f.fileCount + '개' + (f.fileCount > f.files.length ? ' (앞의 ' + f.files.length + '개만 표시)' : ''), 'sub'));
         nodes.push(list(f.files));
       }
-      ask('인터넷에 올릴까요?', nodes, '올리기').then(function (yes) { if (yes) run({ act: 'deploy', project: project }); });
+      ask('인터넷에 올릴까요?', nodes, '올리기').then(function (yes) { if (yes) checkAccountThenDeploy(project); });
+    });
+  }
+
+  // 창 밖에서 계정을 바꿨을 수 있으니, 올리기 직전에 지금 계정을 다시 확인합니다.
+  function checkAccountThenDeploy(project) {
+    run({ act: 'whoami' }, function (res) {
+      if (!res.ok) { showJob('할 수 없어요', REASONS[res.reason] || REASONS.other, 'bad'); return; }
+      run({ act: 'deploy', project: project });
     });
   }
 
@@ -391,7 +399,7 @@
 
   function refresh() {
     return api('/api/state').then(function (s) {
-      if (s.err) return;
+      if (s.err) { if (!state) $('nextText').textContent = '상태를 확인하지 못했어요. 창을 닫고 시작하기.bat 을 다시 실행해 주세요.'; return; }
       state = s;
       render();
     });

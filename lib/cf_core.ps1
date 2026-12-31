@@ -23,14 +23,26 @@ function Get-KitFreshPath {
 }
 
 # PATH 의 절대 경로 폴더에서만 찾습니다(현재 폴더·상대 경로는 보지 않습니다).
-function Find-KitFile([string]$name) {
-    foreach ($d in ($env:Path -split ';')) {
+function Find-KitFileIn([string]$pathList, [string]$name) {
+    foreach ($d in ($pathList -split ';')) {
         $d = $d.Trim().Trim('"')
         if ($d -notmatch '^([A-Za-z]:\\|\\\\)') { continue }
-        $p = Join-Path $d $name
-        if (Test-Path -LiteralPath $p -PathType Leaf) { return $p }
+        # 없어진 드라이브처럼 잘못된 항목 하나 때문에 전체 검색이 멈추지 않게 합니다.
+        try {
+            $p = [IO.Path]::Combine($d, $name)
+            if (Test-Path -LiteralPath $p -PathType Leaf) { return $p }
+        } catch {}
     }
     return $null
+}
+
+function Find-KitFile([string]$name) { return (Find-KitFileIn $env:Path $name) }
+
+# 설치기는 새 Node 를 사용자 PATH 맨 앞에 넣습니다. 이미 떠 있는 창에서도 예전 것보다 먼저 잡히게 합니다.
+function Get-KitPathWithNewNode([string]$userPath) {
+    $first = @($userPath -split ';')[0]
+    if ($first) { return ($first + ';' + $env:Path) }
+    return $env:Path
 }
 
 function Get-KitNode {
@@ -163,6 +175,8 @@ function Get-KitConfig($node, $wrangler, [string]$projectDir, [string]$libDir) {
     if (-not $node.path -or -not $wrangler) { return $null }
     $file = @(Get-KitConfigFiles $projectDir)[0]
     if (-not $file) { return $null }
+    # Node 가 경고를 한 줄 내보내도 설정 읽기가 실패하지 않게 합니다.
+    $ErrorActionPreference = 'Continue'
     try {
         $out = & $node.path (Join-Path $libDir 'read_config.js') $wrangler.dir (Join-Path $projectDir $file) 2>$null
         if ($LASTEXITCODE -ne 0) { return $null }
