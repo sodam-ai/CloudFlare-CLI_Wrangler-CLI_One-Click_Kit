@@ -11,7 +11,7 @@ Double-click one file (`시작하기.bat`, "Start here"), a window opens with Ko
 
 *The screen above was captured with sample data (`you@example.com` and `example.workers.dev` are fake values).*
 
-**Version:** this document describes release `v1.2.1`.
+**Version:** this document describes release `v1.2.2`.
 
 ---
 
@@ -761,13 +761,25 @@ The repository has no `package.json`, lint configuration or type-check configura
 Written from the Git history. Click to expand.
 
 <details>
+<summary><strong>v1.2.2 — 2027-01-01</strong></summary>
+
+A documentation-only release. The program behaves the same as v1.2.1.
+
+- Publish check order, structure diagrams, troubleshooting and FAQ corrected to match what the program really does
+- Added the warning that publishing from the black window has no file list and no final confirmation
+- The beginner guides (`쉬운-사용법.md`, `GUIDE.en.md`) carry the same warning and fixes
+- Replaced the screenshot of the publish confirmation
+
+</details>
+
+<details>
 <summary><strong>v1.2.1 — 2027-01-01</strong></summary>
 
 - Publishing again under a new name or account now says first that the old site stays online
 - A project folder deleted and made again under the same name asks before overwriting
 - The black menu and "전체 메뉴" work when the folder name contains `!`, `&` or `[ ]`
 - Running without extracting the ZIP shows what to do; a missing pre-publish check file stops the publish
-- Removal logs out first, and says so when saved login files could not be deleted
+- Removal logs out first; `고급\UNINSTALL.bat` says so when saved login files could not be deleted (the dashboard window still does not, a known problem)
 - A lookup that Wrangler never answers is given up after 90 seconds
 - The practice run also says why publishing would currently be refused
 - The removal screen says that published sites stay online

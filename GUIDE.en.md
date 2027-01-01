@@ -5,7 +5,7 @@ Even when an English screen appears, you can look up its meaning here.
 
 > This guide covers **install / run / use / how it works / quick start / prerequisites /
 > download / troubleshooting / workflow / file & doc locations / commands / license**.
-> Pictures and fuller explanations are in [README.en.md](./README.en.md). This guide describes release `v1.2.1`.
+> Pictures and fuller explanations are in [README.en.md](./README.en.md). This guide describes release `v1.2.2`.
 
 ---
 
