@@ -2,7 +2,7 @@
 // here can touch a real Cloudflare account. Run: node --test tests/dashboard.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -28,12 +28,13 @@ async function startServer(box) {
   const run = async (body) => {
     const started = await call('/api/run', body);
     if (!started.ok) return started;
-    for (let i = 0; i < 200; i++) {
-      const log = await call('/api/log');
+    let log;
+    for (let i = 0; i < 600; i++) {
+      log = await call('/api/log');
       if (!log.running && log.result) return log.result;
       await new Promise((r) => setTimeout(r, 100));
     }
-    throw new Error('job did not finish');
+    throw new Error('job did not finish: ' + JSON.stringify(log));
   };
   return { url, token, child, call, run };
 }
@@ -556,4 +557,42 @@ test('dashboard: a container build is not run without consent', { timeout: 24000
     write('registry.example.com/team/app:1');
     assert.equal((await s.run({ act: 'preview', project: 'boxed', allowBuild: true })).ok, true);
   });
+});
+
+// The window and the black window read one rule (Get-KitGate). This compares what they do.
+test('dashboard: the window and the black window stop for the same things', { timeout: 240000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  await s.run({ act: 'whoami' });
+  assert.equal((await s.call('/api/new', { kind: 'site', name: 'gate' })).ok, true);
+  const dir = path.join(box.kit, 'my-workers/gate');
+  fs.writeFileSync(path.join(dir, 'Dockerfile'), 'FROM scratch\n');
+  fs.writeFileSync(path.join(box.kit, 'my-workers/Dockerfile'), 'FROM scratch\n');
+  const black = (task) => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(box.kit, 'lib/check_deploy.ps1')],
+    { cwd: box.kit, env: { ...sandboxEnv(box), KIT_CHECK_DIR: dir, KIT_CHECK_TASK: task }, input: '\r\n', timeout: 60000 }).status === 1;
+  const container = (image) => ({ containers: [{ class_name: 'C', image }] });
+  const cases = {
+    'nothing special': {},
+    'build command': { build: { command: 'echo x' } },
+    container: container('./Dockerfile'),
+    'container outside': container('../Dockerfile'),
+    address: { route: 'www.example.com/*' },
+    'public folder outside': { assets: { directory: '../..' } },
+    'public folder missing': { assets: { directory: 'nope' } },
+    'real data': { kv_namespaces: [{ binding: 'K', id: 'x', remote: true }] },
+  };
+  const compare = async (name) => {
+    const win = await s.run({ act: 'deploy', project: 'gate', overwrite: true });
+    assert.equal(black('deploy'), win.ok !== true, `${name}: publish (window said ${win.err || 'ok'})`);
+    const dev = await s.call('/api/console', { task: 'dev', project: 'gate' });
+    assert.equal(black('dev'), dev.ok !== true, `${name}: test on PC (window said ${dev.err || 'ok'})`);
+  };
+  for (const [name, extra] of Object.entries(cases)) {
+    fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'gate', assets: { directory: 'public' }, ...extra }));
+    await compare(name);
+  }
+  fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'gate', assets: { directory: 'public' } }));
+  fs.writeFileSync(path.join(dir, 'public/.env'), 'FAKE=1');
+  await compare('secret file');
 });

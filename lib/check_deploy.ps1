@@ -19,7 +19,7 @@ $c = Get-KitProjectCheck $dir $PSScriptRoot
 if ($env:KIT_CHECK_TASK -eq 'dev') {
     # 설정을 읽어 '실행할 명령이 없다'고 확인된 때에만 묻지 않고 지나갑니다.
     if ($c.err) { Confirm-Run '설정을 미리 확인할 수 없어요. 설정에 적힌 명령이 실행될 수 있습니다. / Could not check the config; a command in it may run.' }
-    else {
+    elseif ((Get-KitGate $c 'dev').run) {
         if ($c.build) { Confirm-Run ('켜면 이 명령이 실행돼요 / This command will run: ' + (Get-KitShownText $c.build)) }
         if ($c.risks.Count -gt 0) { Confirm-Run ('켜면 이런 일이 일어나요 / This run will: ' + ($c.risks -join ' | ')) }
     }
@@ -37,19 +37,26 @@ switch ($c.err) {
     'nowrangler'  { Stop-Deploy 'Wrangler 가 없어요. / Wrangler is not installed.' }
     default       { Stop-Deploy '설정 파일을 읽지 못해 멈췄어요. / Could not read the config file.' }
 }
-if ($c.blocked -eq 'buildassets') { Stop-Deploy '배포 전 명령이 공개 파일을 만드는 프로젝트라 미리 확인할 수 없어요. 명령 직접 입력(18번)을 쓰세요. / Built assets cannot be checked here.' }
-if ($c.blocked -eq 'outsideassets') { Stop-Deploy '올릴 폴더가 프로젝트 폴더 밖이라 멈췄어요. 내 PC의 다른 파일이 공개될 수 있어요. / The assets folder is outside the project.' }
-if ($c.blocked -eq 'outsidecontainer') { Stop-Deploy '컨테이너 빌드에 프로젝트 폴더 밖의 파일이 쓰여 멈췄어요. / The container build reads files outside the project.' }
-if ($c.blocked -eq 'noassets') { Stop-Deploy '올릴 폴더가 없어요. / The assets folder does not exist.' }
-if ($c.secrets.Count -gt 0) {
-    Write-Host '올릴 폴더에 비밀 파일이 있어 멈췄어요. 인터넷에 공개될 수 있습니다. / Secret files would be published:' -ForegroundColor Red
-    $c.secrets | ForEach-Object { Write-Host ('   - ' + $_) }
-    Stop-Deploy '폴더 밖으로 옮긴 뒤 다시 하세요. / Move them out of the folder, then retry.'
+$gate = Get-KitGate $c 'deploy'
+switch ($gate.block) {
+    ''                 {}
+    'buildassets'      { Stop-Deploy '배포 전 명령이 공개 파일을 만드는 프로젝트라 미리 확인할 수 없어요. 명령 직접 입력(18번)을 쓰세요. / Built assets cannot be checked here.' }
+    'outsideassets'    { Stop-Deploy '올릴 폴더가 프로젝트 폴더 밖이라 멈췄어요. 내 PC의 다른 파일이 공개될 수 있어요. / The assets folder is outside the project.' }
+    'outsidecontainer' { Stop-Deploy '컨테이너 빌드에 프로젝트 폴더 밖의 파일이 쓰여 멈췄어요. / The container build reads files outside the project.' }
+    'noassets'         { Stop-Deploy '올릴 폴더가 없어요. / The assets folder does not exist.' }
+    'secrets' {
+        Write-Host '올릴 폴더에 비밀 파일이 있어 멈췄어요. 인터넷에 공개될 수 있습니다. / Secret files would be published:' -ForegroundColor Red
+        $c.secrets | ForEach-Object { Write-Host ('   - ' + $_) }
+        Stop-Deploy '폴더 밖으로 옮긴 뒤 다시 하세요. / Move them out of the folder, then retry.'
+    }
+    'partial'          { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요(바로 가기 파일이나 너무 많은 파일). / Could not check every file (links or too many files).' }
+    default            { Stop-Deploy '확인할 수 없는 이유로 멈췄어요. / Stopped.' }
 }
-if ($c.partial) { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요(바로 가기 파일이나 너무 많은 파일). / Could not check every file (links or too many files).' }
-if ($c.build) { Confirm-Run ('올리기 전에 이 명령이 실행돼요 / This command runs first: ' + (Get-KitShownText $c.build)) }
-if ($c.containers) { Confirm-Run '올리기 전에 Docker 로 이 프로젝트의 파일을 빌드해 실행해요. / Docker builds and runs files from this project first.' }
-if ($c.domains.Count -gt 0) { Confirm-Run ('아래 주소를 이 프로젝트에 연결해요. 이미 운영 중인 사이트라면 화면이 바뀝니다. / These addresses will point to this project: ' + ($c.domains -join ', ')) }
+if ($gate.run) {
+    if ($c.build) { Confirm-Run ('올리기 전에 이 명령이 실행돼요 / This command runs first: ' + (Get-KitShownText $c.build)) }
+    if ($c.containers) { Confirm-Run '올리기 전에 Docker 로 이 프로젝트의 파일을 빌드해 실행해요. / Docker builds and runs files from this project first.' }
+}
+if ($gate.domains) { Confirm-Run ('아래 주소를 이 프로젝트에 연결해요. 이미 운영 중인 사이트라면 화면이 바뀝니다. / These addresses will point to this project: ' + ($c.domains -join ', ')) }
 # 같은 이름이 이미 있으면 덮어쓰게 되므로 묻습니다. 확인하지 못해도 묻습니다(대시보드와 같은 기준).
 Write-Host '같은 이름이 이미 있는지 확인하는 중... / Checking the name...'
 $state = Get-KitNameState $c

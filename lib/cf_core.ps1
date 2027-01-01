@@ -229,6 +229,26 @@ function Test-KitInside([string]$dir, [string]$path) {
     } catch { return $false }
 }
 
+# 올리기(deploy)·연습(preview)·내 PC 테스트(dev)에서 무엇을 막고 무엇을 물을지 정하는 단 한 곳입니다.
+# 창(cf_server.ps1)과 검은 창(check_deploy.ps1)은 이 결과를 따르기만 합니다.
+#   block   = 하지 않음 (이유 코드)
+#   run     = 내 PC에서 명령·빌드·연결이 일어나므로 먼저 동의
+#   domains = 주소를 이 프로젝트에 연결하므로 먼저 동의
+function Get-KitGate($check, [ValidateSet('preview', 'deploy', 'dev')][string]$task) {
+    $gate = @{ block = ''; run = $false; domains = $false }
+    # 내 PC 테스트는 아무것도 올리지 않으므로 막지 않고 묻기만 합니다.
+    if ($task -eq 'dev') { $gate.run = [bool]($check.build -or $check.risks.Count -gt 0); return $gate }
+    $gate.run = [bool]($check.build -or $check.containers)
+    # 컨테이너 빌드는 연습에서도 일어나므로, 밖의 파일을 쓰면 연습도 막습니다.
+    if ($check.blocked -eq 'outsidecontainer') { $gate.block = $check.blocked }
+    if ($task -eq 'preview') { return $gate }
+    if ($check.blocked) { $gate.block = $check.blocked }
+    elseif ($check.secrets.Count -gt 0) { $gate.block = 'secrets' }
+    elseif ($check.partial) { $gate.block = 'partial' }
+    $gate.domains = ($check.domains.Count -gt 0)
+    return $gate
+}
+
 # 배포·연습 전에 확인하는 것: 쓸 설정 파일, 공개될 파일, 비밀 파일, 배포 전 명령.
 #   err     = 이 폴더로는 아무것도 하지 않음
 #   blocked = 연습·테스트는 되지만 올리지 않음 (공개될 파일을 미리 확인할 수 없음)
