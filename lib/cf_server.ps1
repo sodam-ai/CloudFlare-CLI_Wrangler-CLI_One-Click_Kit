@@ -90,7 +90,7 @@ function Complete-Run {
         }
         'exists' {
             $state = 'unknown'
-            if ($rc -eq 0) { $state = 'taken' } elseif ($text -match '10007') { $state = 'free' }
+            if ($rc -eq 0) { $state = 'taken' } elseif ($text -match '\[code: 10007\]') { $state = 'free' }
             $script:checked[$r.name] = $state
             $res.ok = ($state -ne 'unknown')
             $res.exists = $state
@@ -152,7 +152,7 @@ function Complete-Run {
         }
         default {
             if ($rc -ne 0) { $res.reason = Get-FailReason $text }
-            if ($rc -ne 0 -and $r.act -eq 'history' -and $text -match '10007') { $res.reason = 'neverdeployed' }
+            if ($rc -ne 0 -and $r.act -eq 'history' -and $text -match '\[code: 10007\]') { $res.reason = 'neverdeployed' }
         }
     }
     $r.result = $res

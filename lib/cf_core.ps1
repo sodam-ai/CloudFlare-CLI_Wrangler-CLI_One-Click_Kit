@@ -310,7 +310,7 @@ function Get-KitNameState($check) {
         # 입력을 닫아 두면 질문이 나와도 사람이 친 글을 가져가지 않습니다.
         $out = ($null | & $check.node.path $check.wr.js deployments list --name $check.name --json --config $check.config 2>&1 | Out-String)
         if ($LASTEXITCODE -eq 0) { return 'taken' }
-        if ($out -match '10007') { return 'free' }
+        if ($out -match '\[code: 10007\]') { return 'free' }
     } catch {} finally { Pop-Location }
     return 'unknown'
 }

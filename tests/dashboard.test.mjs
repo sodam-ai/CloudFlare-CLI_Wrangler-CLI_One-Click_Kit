@@ -357,6 +357,13 @@ test('dashboard: take a project off the internet', { timeout: 240000 }, async (t
     box.setMode({});
   });
 
+  await t.test('an error that merely contains 10007 is not "the name is free"', async () => {
+    box.setMode({ taken: 'error' });
+    assert.equal((await s.run({ act: 'exists', project: 'my-hello' })).exists, 'unknown');
+    assert.notEqual((await s.run({ act: 'history', project: 'my-hello' })).reason, 'neverdeployed');
+    box.setMode({});
+  });
+
   await t.test('forgets the record once the published name is gone, whatever the config says now', async () => {
     const config = path.join(box.kit, 'my-workers', 'my-hello', 'wrangler.jsonc');
     fs.writeFileSync(config, JSON.stringify({ name: 'someone-else', account_id: 'c'.repeat(32) }));
