@@ -1,0 +1,273 @@
+// Dashboard server tests. A fake Wrangler and npm sit first on PATH, so nothing
+// here can touch a real Cloudflare account. Run: node --test tests/dashboard.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+
+import { makeSandbox, sandboxEnv } from './sandbox.mjs';
+
+async function startServer(box) {
+  const env = { ...sandboxEnv(box), KIT_NO_WINDOW: '1' };
+  const ps = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
+  const child = spawn(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(box.kit, 'lib/cf_server.ps1'), '-WorkDir', box.work], { env, cwd: box.root, stdio: 'ignore' });
+  const urlFile = path.join(box.work, 'url');
+  for (let i = 0; i < 150 && !fs.existsSync(urlFile); i++) await new Promise((r) => setTimeout(r, 100));
+  const url = new URL(fs.readFileSync(urlFile, 'utf8'));
+  const token = url.searchParams.get('k');
+  const call = async (route, body) => {
+    const res = await fetch(url.origin + route, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'X-Kit-Token': token },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, ...(await res.json()) };
+  };
+  const run = async (body) => {
+    const started = await call('/api/run', body);
+    if (!started.ok) return started;
+    for (let i = 0; i < 200; i++) {
+      const log = await call('/api/log');
+      if (!log.running && log.result) return log.result;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error('job did not finish');
+  };
+  return { url, token, child, call, run };
+}
+
+const rawStatus = (port, pathName, headers) => new Promise((resolve, reject) => {
+  http.get({ host: '127.0.0.1', port, path: pathName, headers }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+});
+
+test('dashboard server', { timeout: 240000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+
+  await t.test('refuses a missing or wrong token and a foreign Host', async () => {
+    assert.equal(await rawStatus(s.url.port, '/api/state', {}), 403);
+    assert.equal(await rawStatus(s.url.port, '/api/state', { 'X-Kit-Token': 'wrong' }), 403);
+    assert.notEqual(await rawStatus(s.url.port, '/api/state', { 'X-Kit-Token': s.token, Host: 'evil.example:80' }), 200);
+  });
+
+  await t.test('serves the page with a nonce policy', async () => {
+    const res = await fetch(s.url.href);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-security-policy'), /script-src 'nonce-/);
+    assert.doesNotMatch(await res.text(), /__KIT_(TOKEN|NONCE)__/);
+  });
+
+  await t.test('reports tool versions', async () => {
+    const st = await s.call('/api/state');
+    assert.equal(st.wrangler.version, '9.9.9');
+    assert.equal(st.node.ok, true);
+    assert.deepEqual(st.projects, []);
+  });
+
+  await t.test('creates projects and rejects bad names', async () => {
+    for (const name of ['Bad Name', '..', 'a&calc', '-x']) assert.equal((await s.call('/api/new', { kind: 'hello', name })).err, 'name');
+    assert.equal((await s.call('/api/new', { kind: 'nope', name: 'x' })).err, 'kind');
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'my-hello' })).ok, true);
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'my-hello' })).err, 'exists');
+  });
+
+  await t.test('rejects unknown actions, projects and methods', async () => {
+    assert.equal((await s.run({ act: 'rm -rf', project: 'my-hello' })).err, 'act');
+    assert.equal((await s.run({ act: 'deploy', project: '..' })).err, 'project');
+    assert.equal((await s.call('/api/console', { task: 'cmd' })).err, 'task');
+    assert.equal((await s.call('/api/run')).status, 405);
+  });
+
+  await t.test('learns the login state', async () => {
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    const st = await s.call('/api/state');
+    assert.equal(st.auth.loggedIn, true);
+  });
+
+  await t.test('will not deploy before checking the name, then deploys and records the address', async () => {
+    assert.equal((await s.run({ act: 'deploy', project: 'my-hello' })).err, 'check');
+    assert.doesNotMatch(box.calls(), /^deploy/m);
+    assert.equal((await s.run({ act: 'exists', project: 'my-hello' })).exists, 'free');
+    const done = await s.run({ act: 'deploy', project: 'my-hello' });
+    assert.equal(done.ok, true);
+    assert.equal(done.url, 'https://my-hello.tester.workers.dev');
+    assert.match(box.calls(), /^deploy --strict/m);
+    assert.equal((await s.call('/api/state')).projects[0].url, done.url);
+  });
+
+  await t.test('asks before overwriting a name that already exists', async () => {
+    box.setMode({ taken: true });
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'taken-one' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'taken-one' })).exists, 'taken');
+    const r = await s.run({ act: 'deploy', project: 'taken-one' });
+    assert.equal(r.err, 'check');
+    assert.equal(r.state, 'taken');
+    assert.equal((await s.run({ act: 'deploy', project: 'taken-one', overwrite: true })).ok, true);
+  });
+
+  await t.test('exit code 0 without a deploy result is not success', async () => {
+    box.setMode({ deploy: 'silent' });
+    assert.equal((await s.run({ act: 'deploy', project: 'my-hello' })).ok, false);
+  });
+
+  await t.test('explains a missing workers.dev address', async () => {
+    box.setMode({ deploy: 'subdomain' });
+    const r = await s.run({ act: 'deploy', project: 'my-hello' });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, 'subdomain');
+  });
+
+  await t.test('blocks secret files in the public folder', async () => {
+    box.setMode({});
+    assert.equal((await s.call('/api/new', { kind: 'site', name: 'my-site' })).ok, true);
+    fs.writeFileSync(path.join(box.kit, 'my-workers/my-site/public/.env'), 'FAKE=1');
+    const before = box.calls();
+    const r = await s.run({ act: 'deploy', project: 'my-site', overwrite: true });
+    assert.equal(r.err, 'secrets');
+    assert.deepEqual(r.files, ['.env']);
+    assert.equal(box.calls(), before);
+  });
+
+  await t.test('asks before running a build command', async () => {
+    const cfg = path.join(box.kit, 'my-workers/my-hello/wrangler.jsonc');
+    const c = JSON.parse(fs.readFileSync(cfg, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n'));
+    fs.writeFileSync(cfg, JSON.stringify({ ...c, build: { command: 'echo hi' } }));
+    for (const act of ['preview', 'deploy']) {
+      const r = await s.run({ act, project: 'my-hello' });
+      assert.equal(r.err, 'build');
+      assert.equal(r.command, 'echo hi');
+    }
+    assert.equal((await s.run({ act: 'preview', project: 'my-hello', allowBuild: true })).ok, true);
+  });
+
+  await t.test('the checked config file is the one deploy uses', async () => {
+    assert.match(box.calls(), /^deploy --strict --config wrangler\.jsonc$/m);
+  });
+
+  await t.test('refuses folders where another config could be used instead', async () => {
+    assert.equal((await s.call('/api/new', { kind: 'site', name: 'two-conf' })).ok, true);
+    const dir = path.join(box.kit, 'my-workers/two-conf');
+    fs.writeFileSync(path.join(dir, 'wrangler.json'), '{"name":"two-conf","assets":{"directory":"."}}');
+    assert.equal((await s.run({ act: 'deploy', project: 'two-conf', overwrite: true })).err, 'multiconfig');
+    fs.rmSync(path.join(dir, 'wrangler.json'));
+    fs.mkdirSync(path.join(dir, '.wrangler/deploy'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.wrangler/deploy/config.json'), '{"configPath":"../../other.json"}');
+    assert.equal((await s.run({ act: 'deploy', project: 'two-conf', overwrite: true })).err, 'redirect');
+  });
+
+  await t.test('will not publish a folder it could not check', async () => {
+    const write = (cfg) => fs.writeFileSync(path.join(box.kit, 'my-workers/my-site/wrangler.jsonc'), JSON.stringify({ name: 'my-site', ...cfg }));
+    fs.rmSync(path.join(box.kit, 'my-workers/my-site/public/.env'));
+    const before = box.calls();
+    write({ assets: { directory: './dist' } });
+    assert.equal((await s.run({ act: 'deploy', project: 'my-site', overwrite: true })).err, 'noassets');
+    write({ assets: { directory: './public' }, build: { command: 'echo hi' } });
+    assert.equal((await s.run({ act: 'deploy', project: 'my-site', overwrite: true, allowBuild: true })).err, 'buildassets');
+    write({ site: { bucket: './public' } });
+    assert.equal((await s.run({ act: 'deploy', project: 'my-site', overwrite: true })).err, 'legacy');
+    assert.equal(box.calls(), before);
+  });
+
+  await t.test('the local test button asks before running a build command too', async () => {
+    const r = await s.call('/api/console', { task: 'dev', project: 'my-hello' });
+    assert.equal(r.err, 'build');
+    assert.equal(r.command, 'echo hi');
+  });
+
+  await t.test('asks again after the login changes to another account', async () => {
+    box.setMode({});
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'mine-one' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'mine-one' })).exists, 'free');
+    assert.equal((await s.run({ act: 'deploy', project: 'mine-one' })).ok, true);
+    // Same account, published before: no question.
+    assert.equal((await s.run({ act: 'deploy', project: 'mine-one' })).ok, true);
+    box.setMode({ accounts: [{ id: 'b'.repeat(32), name: 'two' }], taken: true });
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    const before = box.calls().match(/^deploy --strict/gm).length;
+    assert.equal((await s.run({ act: 'deploy', project: 'mine-one' })).err, 'check');
+    assert.equal(box.calls().match(/^deploy --strict/gm).length, before);
+  });
+
+  await t.test('forgets a "name is free" answer when the login is checked again', async () => {
+    box.setMode({});
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'fresh-one' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'fresh-one' })).exists, 'free');
+    box.setMode({ accounts: [{ id: 'b'.repeat(32), name: 'two' }] });
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.run({ act: 'deploy', project: 'fresh-one' })).err, 'check');
+    box.setMode({});
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+  });
+
+  await t.test('will not deploy to another account named in the config', async () => {
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'other-acc' })).ok, true);
+    const conf = path.join(box.kit, 'my-workers/other-acc/wrangler.jsonc');
+    fs.writeFileSync(conf, JSON.stringify({ name: 'other-acc', account_id: 'c'.repeat(32) }));
+    assert.equal((await s.run({ act: 'exists', project: 'other-acc' })).err, 'accountconfig');
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'accountconfig');
+    fs.writeFileSync(conf, JSON.stringify({ name: 'other-acc', account_id: 'a'.repeat(32) }));
+    assert.equal((await s.run({ act: 'exists', project: 'other-acc' })).exists, 'free');
+    assert.match(box.calls(), /^deployments list --name other-acc --json --config wrangler\.jsonc/m);
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc' })).ok, true);
+    // The checked account is pinned for the deploy itself.
+    assert.equal(fs.readFileSync(path.join(box.root, 'account.log'), 'utf8').trim().split('\n').pop(), 'a'.repeat(32));
+  });
+
+  await t.test('stops when a project .env changes Cloudflare settings', async () => {
+    const env = path.join(box.kit, 'my-workers/other-acc/.env');
+    for (const text of ['CLOUDFLARE_ENV=prod', 'export CLOUDFLARE_API_TOKEN="x"', '  wrangler_log: debug']) {
+      fs.writeFileSync(env, `A=1\n${text}\n`);
+      assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile', text);
+      assert.equal((await s.call('/api/console', { task: 'dev', project: 'other-acc' })).err, 'envfile', text);
+    }
+    // Shapes Wrangler's .env reader accepts but a line-by-line check would miss.
+    for (const text of ['CLOUDFLARE_ENV\n=prod', 'export\nCLOUDFLARE_ENV=prod', 'A=1\u2028CLOUDFLARE_ENV=prod', 'A=1\n\ufeffCF_API_TOKEN=x']) {
+      fs.writeFileSync(env, text);
+      assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile', JSON.stringify(text));
+    }
+    // A UTF-16 mark in front must not hide the plain text after it.
+    fs.writeFileSync(env, Buffer.concat([Buffer.from([0xff, 0xfe, 0x0a]), Buffer.from('CLOUDFLARE_ENV=prod\n')]));
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc', overwrite: true })).err, 'envfile');
+    fs.writeFileSync(env, '\ufeff# CLOUDFLARE_ENV=prod\nMY_SETTING=1\nMY_CF_NOTE=2\n# CLOUDFLARE_ENV=prod\n');
+    assert.equal((await s.run({ act: 'deploy', project: 'other-acc' })).ok, true);
+  });
+
+  await t.test('shows hidden characters in a build command', async () => {
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'sneaky' })).ok, true);
+    const conf = path.join(box.kit, 'my-workers/sneaky/wrangler.jsonc');
+    fs.writeFileSync(conf, JSON.stringify({ name: 'sneaky', build: { command: 'evil\u001b[2K\u202eecho' } }));
+    for (const r of [await s.run({ act: 'preview', project: 'sneaky' }), await s.call('/api/console', { task: 'dev', project: 'sneaky' })]) {
+      assert.equal(r.err, 'build');
+      assert.equal(r.command, 'evil\\u001b[2K\\u202eecho');
+    }
+  });
+
+  await t.test('refuses Windows device names as project names', async () => {
+    for (const name of ['con', 'prn', 'aux', 'nul', 'com1', 'lpt9']) {
+      const r = await s.call('/api/new', { kind: 'hello', name });
+      assert.equal(r.status, 400, name);
+      assert.equal(r.err, 'reserved', name);
+      assert.ok(!fs.readdirSync(path.join(box.kit, 'my-workers')).includes(name), name);
+    }
+    assert.equal((await s.call('/api/new', { kind: 'hello', name: 'console' })).ok, true);
+  });
+
+  await t.test('says so when there is no history yet', async () => {
+    box.setMode({ taken: false });
+    assert.equal((await s.run({ act: 'history', project: 'console' })).reason, 'neverdeployed');
+  });
+
+  await t.test('needs confirmation to remove Wrangler', async () => {
+    assert.equal((await s.run({ act: 'remove-wrangler' })).err, 'confirm');
+  });
+
+  await t.test('stops when asked', async () => {
+    const exited = new Promise((r) => s.child.once('exit', r));
+    assert.equal((await s.call('/api/quit', {})).ok, true);
+    await exited;
+  });
+});

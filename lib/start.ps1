@@ -6,41 +6,37 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $ErrorActionPreference = 'Continue'
 
 $KitRoot = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'cf_core.ps1')
 Set-Location $KitRoot
 $Base = Join-Path $KitRoot 'my-workers'
 if (-not (Test-Path $Base)) { New-Item -ItemType Directory -Path $Base | Out-Null }
 
 $script:UseTyping = $false   # 화살표 입력이 막힌 환경이면 자동으로 번호 입력으로 바뀜
-$script:WrExe = 'npx'; $script:WrPre = @('-y','wrangler')
+$script:WrExe = $null; $script:WrPre = @()
 
-function Setup-NpmPath {
-    try {
-        $prefix = (& npm config get prefix 2>$null | Select-Object -First 1)
-        if ($prefix -and (Test-Path $prefix)) { $env:PATH = "$prefix;$env:PATH" }
-    } catch {}
-}
-
+# 설치 직후에도 찾을 수 있게 PATH 를 새로 읽습니다. 몰래 내려받아 실행(npx)하지 않습니다.
 function Resolve-Wrangler {
-    if (Get-Command wrangler -ErrorAction SilentlyContinue) { $script:WrExe = 'wrangler'; $script:WrPre = @() }
-    else { $script:WrExe = 'npx'; $script:WrPre = @('-y','wrangler') }
+    $env:Path = Get-KitFreshPath
+    $node = Get-KitNode
+    $wr = Get-KitWrangler
+    if ($node.ok -and $wr) { $script:WrExe = $node.path; $script:WrPre = @($wr.js) }
+    else { $script:WrExe = $null; $script:WrPre = @() }
 }
 
 function Invoke-Wr { param([Parameter(ValueFromRemainingArguments=$true)][string[]]$WrArgs)
     & $script:WrExe @($script:WrPre + $WrArgs)
 }
 
-function Test-HasNode { [bool](Get-Command node -ErrorAction SilentlyContinue) }
+function Test-HasNode { $env:Path = Get-KitFreshPath; return (Get-KitNode).ok }
 
-function Test-HasWrangler {
-    try { $null = & $script:WrExe @($script:WrPre + @('--version')) 2>&1; return ($LASTEXITCODE -eq 0) } catch { return $false }
-}
+function Test-HasWrangler { Resolve-Wrangler; return [bool]$script:WrExe }
 
 function Test-LoggedIn {
     try {
-        $out = & $script:WrExe @($script:WrPre + @('whoami')) 2>&1 | Out-String
-        if ($out -match 'not authenticated|not logged in|You are not|로그인되') { return $false }
-        if ($out -match '@|Account ID|account') { return $true }
-        return $false
+        $out = (Invoke-Wr 'whoami' '--json' 2>$null | Out-String)
+        $a = $out.IndexOf('{'); $b = $out.LastIndexOf('}')
+        if ($a -lt 0 -or $b -le $a) { return $false }
+        return [bool](($out.Substring($a, $b - $a + 1) | ConvertFrom-Json).loggedIn)
     } catch { return $false }
 }
 
@@ -135,7 +131,6 @@ function Open-Bat { param([string]$Name)
 }
 
 # ── 시작: npm 경로 잡고 Wrangler 실행기 결정 ──────────────────────
-Setup-NpmPath
 Resolve-Wrangler
 
 # ── 메인 ───────────────────────────────────────────────────────────
@@ -149,8 +144,8 @@ Resolve-Wrangler
             Write-Host '   Cloudflare Wrangler 시작 화면' -ForegroundColor White
             Write-Host '==================================================' -ForegroundColor DarkCyan
             Write-Host ''
-            Write-Host '  [상태] Node.js 가 없습니다. 먼저 설치가 필요해요.' -ForegroundColor Yellow
-            Write-Host '  [State] Node.js is missing. Install is needed first.' -ForegroundColor DarkGray
+            Write-Host ('  [상태] Node.js 가 없거나 오래됐어요 (' + $script:KitMinNode + ' 이상 필요). 먼저 설치해 주세요.') -ForegroundColor Yellow
+            Write-Host '  [State] Node.js is missing or too old. Install is needed first.' -ForegroundColor DarkGray
         }
         $items = @(
             @{ Id='installer'; Num='1'; Label='설치 도우미 열기 (Node.js부터 자동) / Open installer'; Section='준비 / Setup'; Kind='normal' },
@@ -184,7 +179,6 @@ Resolve-Wrangler
             Write-Host '인터넷에서 내려받아 설치합니다. 1분 정도 걸릴 수 있어요.'
             Write-Host 'Downloading and installing. This can take a minute.'; Write-Host ''
             & npm install -g wrangler@latest
-            Setup-NpmPath; Resolve-Wrangler
             if (Test-HasWrangler) { Write-Host ''; Write-Host '설치 완료! / Done.' -ForegroundColor Green }
             else { Write-Host ''; Write-Host '설치가 안 된 듯해요. 인터넷 확인 후 다시 시도하거나, [2] 설치 도우미를 쓰세요.' -ForegroundColor Yellow }
             Pause-Back
@@ -241,25 +235,19 @@ Resolve-Wrangler
             Pause-Back
         }
         'whoami' { Clear-Host; Write-Host '===== 내 계정 / Account =====' -ForegroundColor Cyan; Write-Host ''; Invoke-Wr 'whoami'; Pause-Back }
-        'logout' { Clear-Host; Write-Host '===== 로그아웃 / Log out =====' -ForegroundColor Cyan; Write-Host ''; Invoke-Wr 'logout'; Write-Host '로그아웃 되었습니다.'; Pause-Back }
+        'logout' {
+            Clear-Host; Write-Host '===== 로그아웃 / Log out =====' -ForegroundColor Cyan; Write-Host ''
+            Invoke-Wr 'logout'
+            if ($LASTEXITCODE -eq 0) { Write-Host '로그아웃 되었습니다.' -ForegroundColor Green }
+            else { Write-Host '로그아웃이 안 됐어요. 위 안내를 확인하세요.' -ForegroundColor Yellow }
+            Pause-Back
+        }
         'new' {
             Clear-Host; Write-Host '===== 새 프로젝트 / New project =====' -ForegroundColor Cyan
             Write-Host '프로젝트는 my-workers 폴더 안에 만들어집니다.'
             Write-Host ''
-            Write-Host '잠시 뒤 영어 질문이 몇 개 나옵니다. 이렇게 하면 안전합니다:' -ForegroundColor Yellow
-            Write-Host '  - 화살표(↑↓)로 고르고 ENTER. 잘 모르면 맨 위 기본값을 고르세요.'
-            Write-Host '  - 종류(template)는 "Hello World", 언어(language)는 "JavaScript" 를 추천.'
-            Write-Host '  - 마지막에 "Deploy?(지금 올릴까요?)" 가 나오면 No(아니오) 를 고르세요.'
-            Write-Host '    → 나중에 이 메뉴 [6] 으로 직접 올릴 거예요.'
-            Write-Host ''
-            $name = Read-Host '프로젝트 이름 / Project name (영어·숫자만, 띄어쓰기 없이)'
-            if (-not [string]::IsNullOrWhiteSpace($name)) {
-                Push-Location $Base
-                & npm create cloudflare@latest -- "$name"
-                Pop-Location
-                Write-Host ''
-                Write-Host ("만들기가 끝났으면 → 다음은 [5] 테스트 입니다. (이 프로젝트 폴더 이름: " + $name + ")") -ForegroundColor Green
-            } else { Write-Host '이름이 없어 취소했습니다.' -ForegroundColor Yellow }
+            & (Join-Path $PSScriptRoot 'new_project.ps1')
+            if ($LASTEXITCODE -eq 0) { Write-Host '다음은 [5] 테스트 입니다.' -ForegroundColor Green }
             Pause-Back
         }
         'dev' {
@@ -273,10 +261,15 @@ Resolve-Wrangler
                 Write-Host '  - 켜져 있는 동안 키보드 b = 브라우저 바로 열기.'
                 Write-Host '  - 멈추려면 키보드 x (또는 Ctrl+C). 멈춰야 다음으로 넘어갑니다.'
                 Write-Host ''
-                Invoke-Wr 'dev'
+                $env:KIT_CHECK_DIR = $wd
+                $env:KIT_CHECK_TASK = 'dev'
+                & (Join-Path $PSScriptRoot 'check_deploy.ps1')
+                if ($LASTEXITCODE -eq 0) {
+                    Invoke-Wr 'dev'
+                    Write-Host ''
+                    Write-Host '테스트가 잘 됐으면 → 다음은 [6] 인터넷에 올리기 입니다.' -ForegroundColor Green
+                }
                 Pop-Location
-                Write-Host ''
-                Write-Host '테스트가 잘 됐으면 → 다음은 [6] 인터넷에 올리기 입니다.' -ForegroundColor Green
             }
             Pause-Back
         }
@@ -286,11 +279,18 @@ Resolve-Wrangler
             Write-Host '끝나면 화면에 "https://...workers.dev" 같은 내 주소가 나옵니다. 그게 완성입니다.'
             $wd = Pick-Project
             if ($wd) {
-                Push-Location $wd
-                Invoke-Wr 'deploy'
-                Pop-Location
-                Write-Host ''
-                Write-Host '축하합니다! 화면에 나온 https 주소를 브라우저에 넣으면 누구나 볼 수 있어요.' -ForegroundColor Green
+                $env:KIT_CHECK_DIR = $wd
+                $env:KIT_CHECK_TASK = 'deploy'
+                & (Join-Path $PSScriptRoot 'check_deploy.ps1')
+                if ($LASTEXITCODE -eq 0) {
+                    Push-Location $wd
+                    Invoke-Wr 'deploy'
+                    $rc = $LASTEXITCODE
+                    Pop-Location
+                    Write-Host ''
+                    if ($rc -eq 0) { Write-Host '올렸어요! 화면에 나온 https 주소를 브라우저에 넣으면 누구나 볼 수 있어요.' -ForegroundColor Green }
+                    else { Write-Host '올리지 못했어요. 위에 나온 안내를 확인하세요.' -ForegroundColor Red }
+                }
             }
             Pause-Back
         }

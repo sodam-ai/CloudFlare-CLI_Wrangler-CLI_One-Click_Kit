@@ -13,3 +13,7 @@
 .gitattributes text eol=lf
 LICENSE text eol=lf
 NOTICE text eol=lf
+
+# 내려받는 ZIP 에는 빼는 개발용 파일 / Development files left out of downloaded ZIPs
+tests/ export-ignore
+docs/superpowers/ export-ignore

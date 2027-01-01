@@ -1,10 +1,12 @@
 @echo off
 chcp 65001 >nul
 title Cloudflare Wrangler - Start
-REM ==================================================
-REM   English-named entry point. Same as the Korean
-REM   launcher. Just opens the menu below.
-REM   ASCII only on purpose - keeps cmd safe.
-REM ==================================================
+REM  Opens the dashboard window. If that is not possible,
+REM  the keyboard menu (lib\start.ps1) opens instead.
+REM  ASCII only on purpose - keeps cmd safe.
+set "NoDefaultCurrentDirectoryInExePath=1"
 set "HERE=%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%HERE%lib\start.ps1"
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%HERE%lib\open_dashboard.ps1"
+if not errorlevel 1 exit /b 0
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%HERE%lib\start.ps1"

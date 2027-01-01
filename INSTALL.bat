@@ -1,6 +1,8 @@
 @echo off
 chcp 949 >nul
 setlocal EnableDelayedExpansion
+set "NoDefaultCurrentDirectoryInExePath=1"
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 title Wrangler Toolkit - Install
 
 REM ==================================================
@@ -28,6 +30,8 @@ echo [Step 1 of 4] Looking for Node.js...  (1/4 Node.js 확인)
 where node >nul 2>&1
 if %ERRORLEVEL% NEQ 0 goto :NO_NODE
 for /f "delims=" %%i in ('node -v') do set "NODE_VER=%%i"
+node -e "var v=process.versions.node.split('.').map(Number);process.exit(v[0]>22||(v[0]===22&&v[1]>=19)?0:1)"
+if errorlevel 1 goto :OLD_NODE
 echo    Node.js found  /  찾음: !NODE_VER!   [OK]
 echo.
 
@@ -51,10 +55,10 @@ echo    Wrangler installed.  /  설치 완료.   [OK]
 echo.
 
 echo [Step 4 of 4] Checking the Wrangler version...  (4/4 버전 확인)
-set "WR=wrangler"
 where wrangler >nul 2>&1
-if %ERRORLEVEL% NEQ 0 set "WR=npx -y wrangler"
-call !WR! --version
+if %ERRORLEVEL% NEQ 0 goto :INSTALL_FAIL
+call wrangler --version
+if errorlevel 1 goto :INSTALL_FAIL
 echo.
 
 if not exist "%SCRIPT_DIR%\my-workers" mkdir "%SCRIPT_DIR%\my-workers"
@@ -66,9 +70,11 @@ echo    Your projects live in the "my-workers" folder.
 echo    프로젝트는 "my-workers" 폴더에 저장됩니다.
 echo ==================================================
 echo.
-echo Opening the menu now. This window will close by itself.
-echo 잠시 후 메뉴가 열리고, 이 창은 저절로 닫힙니다.
-start "" powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\lib\start.ps1"
+echo Opening the dashboard window now. This window will close by itself.
+echo 잠시 후 대시보드 창이 열리고, 이 창은 저절로 닫힙니다.
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\lib\open_dashboard.ps1"
+if not errorlevel 1 exit /b 0
+start "" "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\lib\start.ps1"
 exit /b 0
 
 :NO_NODE
@@ -100,6 +106,18 @@ start "" "https://nodejs.org/en/download"
 echo.
 echo Click the big "LTS" button, install, then run INSTALL.bat again.
 echo 큰 "LTS" 버튼을 눌러 설치한 뒤, INSTALL.bat 을 다시 실행하세요.
+echo.
+set "RET_KEY="
+set /p "RET_KEY=Press ENTER to close  /  ENTER 누르면 닫힘: "
+exit /b 2
+
+:OLD_NODE
+echo.
+echo [PROBLEM] Node.js is too old: !NODE_VER!  (22.19 or newer is needed)
+echo [문제] Node.js 가 오래됐어요. 22.19 이상이 필요합니다.
+echo Install the newest "LTS" version, then run INSTALL.bat again.
+echo 최신 "LTS" 버전을 설치한 뒤 INSTALL.bat 을 다시 실행하세요.
+start "" "https://nodejs.org/en/download"
 echo.
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to close  /  ENTER 누르면 닫힘: "

@@ -1,0 +1,6 @@
+{
+  // name = 인터넷 주소의 앞부분이 됩니다.
+  "name": "__NAME__",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01"
+}
