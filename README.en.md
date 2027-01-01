@@ -11,7 +11,7 @@ Double-click one file (`시작하기.bat` or `START.bat`), a window opens with K
 
 *The screen above was captured with sample data (`you@example.com` and `example.workers.dev` are fake values).*
 
-**About the marker:** items marked **(after v1.1.0)** are not yet in the ZIP of the latest release, `v1.1.0`.
+**Version:** this document describes release `v1.1.1`.
 
 ---
 
@@ -264,12 +264,12 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 | A secret file such as `.env` or `.pem` in the public folder | Does not publish and shows the file names |
 | The same name already exists in your account | Asks before overwriting |
 | The config has a pre-deploy command | Shows the command and asks for consent |
-| The config connects an address (`route`, `routes`) **(after v1.1.0)** | Shows the address and asks for consent |
-| The public folder is outside the project **(after v1.1.0)** | Does not publish; also asks before previewing on your PC |
-| Preview would touch your real account, real data or outside code (`remote`, AI, VPC, containers, an outside database and so on) **(after v1.1.0)** | Shows what it would touch and asks for consent |
-| The public folder contains a link (shortcut) file **(after v1.1.0)** | Does not publish |
-| The config builds a container (Dockerfile) **(after v1.1.0)** | Asks before practice and publish; does not build if it reads files outside the project |
-| You are confirmed to be logged out **(after v1.1.0)** | Refuses publishing and history |
+| The config connects an address (`route`, `routes`) | Shows the address and asks for consent |
+| The public folder is outside the project | Does not publish; also asks before previewing on your PC |
+| Preview would touch your real account, real data or outside code (`remote`, AI, VPC, containers, an outside database and so on) | Shows what it would touch and asks for consent |
+| The public folder contains a link (shortcut) file | Does not publish |
+| The config builds a container (Dockerfile) | Asks before practice and publish; does not build if it reads files outside the project |
+| You are confirmed to be logged out | Refuses publishing and history |
 
 > **Limit:** these checks are meant to **prevent mistakes**. They cannot stop every trick in a project that someone built to do harm. Do not run or publish a project when you do not know who made it.
 
@@ -444,7 +444,7 @@ Most problems are solved by **① closing the window and the black windows → �
 | `CLOUDFLARE_` values in `.env` | Delete those lines, or use the full menu |
 | Account differs from the one used to publish | Log in to that account, or choose it |
 | No **take down** button | It appears only for things published from the window. Otherwise use `RUN.bat` 12 |
-| Record file could not be saved **(after v1.1.0)** | Check that `my-workers\.published.json` is not read-only |
+| Record file could not be saved | Check that `my-workers\.published.json` is not read-only |
 | Window lost its connection | Close it and run `시작하기.bat` again |
 | `address already in use` | Press `x` in the other preview window |
 | `EPERM` · permission error | Move the kit folder outside OneDrive |
@@ -584,7 +584,7 @@ In words: ① the window asks for a check, and the server inspects the config an
 |---|---|---|
 | Projects | `my-workers\` in the kit | Excluded by `.gitignore` |
 | Publish record | `my-workers\.published.json` | Name, address, time, account ID |
-| Record backups **(after v1.1.0)** | `.published.json.bak`, `.broken` | Used if the record gets damaged |
+| Record backups | `.published.json.bak`, `.broken` | Used if the record gets damaged |
 | Cloudflare login | Wrangler's `.wrangler` folder (inside your account folder) | Wrangler's default is an **unencrypted file**. Never give it to anyone |
 | Temporary work files | `%TEMP%\sodam-cf-kit-...` | Deleted when the window closes |
 | Error log | `%TEMP%\sodam-cf-kit-error.txt` | Only when an error happens |
@@ -664,7 +664,7 @@ node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs
 Written from the Git history. Click to expand.
 
 <details>
-<summary><strong>After v1.1.0 (not yet released)</strong></summary>
+<summary><strong>v1.1.1 — 2027-01-01</strong></summary>
 
 - The publish record is saved safely; if it is damaged or read-only, earlier records are kept and the window no longer hangs
 - Consent before connecting an address; folders outside the project and link files are blocked from publishing
