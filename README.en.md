@@ -664,6 +664,20 @@ node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs
 Written from the Git history. Click to expand.
 
 <details>
+<summary><strong>v1.2.1 — 2027-01-01</strong></summary>
+
+- Publishing again under a new name or account now says first that the old site stays online
+- A project folder deleted and made again under the same name asks before overwriting
+- The black menu and "전체 메뉴" work when the folder name contains `!`, `&` or `[ ]`
+- Running without extracting the ZIP shows what to do; a missing pre-publish check file stops the publish
+- Removal logs out first, and says so when saved login files could not be deleted
+- A lookup that Wrangler never answers is given up after 90 seconds
+- The practice run also says why publishing would currently be refused
+- The removal screen says that published sites stay online
+
+</details>
+
+<details>
 <summary><strong>v1.2.0 — 2027-01-01</strong></summary>
 
 - One launcher at the top (`시작하기.bat`). `INSTALL.bat`, `RUN.bat` and `UNINSTALL.bat` moved to the `고급` ("advanced") folder; `START.bat` removed

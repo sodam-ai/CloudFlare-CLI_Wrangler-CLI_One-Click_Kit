@@ -43,6 +43,22 @@ const rawStatus = (port, pathName, headers) => new Promise((resolve, reject) => 
   http.get({ host: '127.0.0.1', port, path: pathName, headers }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
 });
 
+test('a question Wrangler never answers is given up, not left running', { timeout: 90000 }, async (t) => {
+  const box = makeSandbox();
+  const fake = path.join(box.bin, 'node_modules/wrangler/bin/wrangler.js');
+  fs.writeFileSync(fake, fs.readFileSync(fake, 'utf8').replace("if (args[0] === 'logout'",
+    "if (args[0] === 'whoami' && mode.whoami === 'hang') { setInterval(() => {}, 1000); return; }\n    if (args[0] === 'logout'"));
+  box.setMode({ whoami: 'hang' });
+  process.env.KIT_QUERY_SECONDS = '3';
+  const s = await startServer(box).finally(() => { delete process.env.KIT_QUERY_SECONDS; });
+  t.after(() => { s.child.kill(); });
+  const r = await s.run({ act: 'whoami' });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'timeout');
+  box.setMode({});
+  assert.equal((await s.run({ act: 'whoami' })).ok, true);
+});
+
 test('dashboard server', { timeout: 240000 }, async (t) => {
   const box = makeSandbox();
   const s = await startServer(box);
@@ -191,6 +207,52 @@ test('dashboard server', { timeout: 240000 }, async (t) => {
     const before = box.calls().match(/^deploy --strict/gm).length;
     assert.equal((await s.run({ act: 'deploy', project: 'mine-one' })).err, 'check');
     assert.equal(box.calls().match(/^deploy --strict/gm).length, before);
+  });
+
+  await t.test('asks before the record moves to a new name or another account', async () => {
+    box.setMode({});
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.call('/api/new', { kind: 'site', name: 'moving' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'moving' })).exists, 'free');
+    assert.equal((await s.run({ act: 'deploy', project: 'moving' })).ok, true);
+    const conf = path.join(box.kit, 'my-workers/moving/wrangler.jsonc');
+    fs.writeFileSync(conf, fs.readFileSync(conf, 'utf8').replace('"moving"', '"moving-two"'));
+    assert.equal((await s.run({ act: 'exists', project: 'moving' })).exists, 'free');
+    const asked = await s.run({ act: 'deploy', project: 'moving' });
+    assert.equal(asked.err, 'moved');
+    assert.equal(asked.oldName, 'moving');
+    assert.equal((await s.run({ act: 'deploy', project: 'moving', allowMove: true })).ok, true);
+    box.setMode({ accounts: [{ id: 'b'.repeat(32), name: 'two' }] });
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'moving' })).exists, 'free');
+    assert.equal((await s.run({ act: 'deploy', project: 'moving' })).otherAccount, true);
+  });
+
+  await t.test('a folder made again under a published name does not overwrite without asking', async () => {
+    box.setMode({});
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.call('/api/new', { kind: 'site', name: 'again' })).ok, true);
+    assert.equal((await s.run({ act: 'exists', project: 'again' })).exists, 'free');
+    assert.equal((await s.run({ act: 'deploy', project: 'again' })).ok, true);
+    fs.rmSync(path.join(box.kit, 'my-workers/again'), { recursive: true, force: true });
+    assert.equal((await s.call('/api/new', { kind: 'site', name: 'again' })).ok, true);
+    const row = (await s.call('/api/state')).projects.find((p) => p.name === 'again');
+    assert.equal(row.old, true);
+    assert.equal(row.published, true, 'the old site can still be taken down');
+    box.setMode({ taken: true });
+    assert.equal((await s.run({ act: 'whoami' })).ok, true);
+    assert.equal((await s.run({ act: 'deploy', project: 'again' })).err, 'check');
+  });
+
+  await t.test('says so when a practice run passes but publishing would be refused', async () => {
+    box.setMode({});
+    assert.equal((await s.call('/api/new', { kind: 'site', name: 'held' })).ok, true);
+    const listed = (await s.call('/api/project', { project: 'held' })).files;
+    assert.deepEqual(listed, ['index.html'], '.assetsignore is not published');
+    fs.writeFileSync(path.join(box.kit, 'my-workers/held/public/.env'), 'FAKE=1');
+    const r = await s.run({ act: 'preview', project: 'held' });
+    assert.equal(r.ok, true);
+    assert.equal(r.warn, 'secrets');
   });
 
   await t.test('forgets a "name is free" answer when the login is checked again', async () => {

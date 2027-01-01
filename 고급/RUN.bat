@@ -1,5 +1,8 @@
 @echo off
 chcp 949 >nul
+REM  폴더 이름의 ! 가 사라지지 않게, 경로는 지연 확장을 켜기 전에 담고 !SCRIPT_DIR! 로만 꺼냅니다.
+setlocal DisableDelayedExpansion
+for %%I in ("%~dp0..") do set "SCRIPT_DIR=%%~fI"
 setlocal EnableDelayedExpansion
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "CLOUDFLARE_ENV="
@@ -15,8 +18,7 @@ REM   Edit Korean via PowerShell CP949, NOT plain tools.
 REM ==================================================
 
 REM  이 파일은 "고급" 폴더에 있습니다. lib 과 my-workers 는 한 칸 위(키트 폴더)에 있습니다.
-for %%I in ("%~dp0..") do set "SCRIPT_DIR=%%~fI"
-cd /d "%SCRIPT_DIR%"
+cd /d "!SCRIPT_DIR!"
 
 where node >nul 2>&1
 if %ERRORLEVEL% NEQ 0 goto :NO_NODE
@@ -28,7 +30,7 @@ set "WR=wrangler"
 where wrangler >nul 2>&1
 if %ERRORLEVEL% NEQ 0 goto :NO_WRANGLER
 
-set "BASE=%SCRIPT_DIR%\my-workers"
+set "BASE=!SCRIPT_DIR!\my-workers"
 if not exist "!BASE!" mkdir "!BASE!"
 
 :MENU
@@ -158,7 +160,7 @@ echo.
 echo ===== Log Out  /  로그아웃 =====
 echo.
 call !WR! logout
-if errorlevel 1 goto :LOGOUT_FAIL
+if !ERRORLEVEL! NEQ 0 goto :LOGOUT_FAIL
 echo.
 echo You are now logged out.  (로그아웃 되었습니다.)
 goto :LOGOUT_END
@@ -277,14 +279,15 @@ if not "!WRCMD!"=="deploy" goto :RUN_NOW
 set "KIT_CHECK_TASK=!WRCMD!"
 set "KIT_CHECK_DIR=!WORKDIR!"
 "!PS!" -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\lib\check_deploy.ps1"
-if errorlevel 1 goto :RUN_STOPPED
+REM  음수 코드(파일을 못 찾음)도 멈춰야 합니다.
+if !ERRORLEVEL! NEQ 0 goto :RUN_STOPPED
 :RUN_NOW
 echo.
 echo Running  /  실행 중: wrangler !WRCMD!
 echo.
 call !WR! !WRCMD!
 :RUN_STOPPED
-cd /d "%SCRIPT_DIR%"
+cd /d "!SCRIPT_DIR!"
 echo.
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to go back  /  ENTER 누르면 메뉴로: "
@@ -293,7 +296,7 @@ goto :MENU
 :PROJ_MISSING
 echo.
 echo That folder was not found. Going back.  (그런 폴더가 없습니다. 돌아갑니다.)
-cd /d "%SCRIPT_DIR%"
+cd /d "!SCRIPT_DIR!"
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to go back  /  ENTER 누르면 메뉴로: "
 goto :MENU
@@ -328,7 +331,7 @@ if "!REST!"=="" goto :RUN_TOOL_DONE
 echo.
 call !WR! !WRCAT! !REST!
 :RUN_TOOL_DONE
-cd /d "%SCRIPT_DIR%"
+cd /d "!SCRIPT_DIR!"
 echo.
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to go back  /  ENTER 누르면 메뉴로: "

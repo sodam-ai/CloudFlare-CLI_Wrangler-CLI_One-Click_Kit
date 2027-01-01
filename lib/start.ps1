@@ -7,9 +7,10 @@ $ErrorActionPreference = 'Continue'
 
 $KitRoot = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'cf_core.ps1')
-Set-Location $KitRoot
+# 폴더 이름의 [ ] 가 와일드카드로 읽히지 않게 -LiteralPath 를 씁니다.
+Set-Location -LiteralPath $KitRoot
 $Base = Join-Path $KitRoot 'my-workers'
-if (-not (Test-Path $Base)) { New-Item -ItemType Directory -Path $Base | Out-Null }
+[void][IO.Directory]::CreateDirectory($Base)
 
 $script:UseTyping = $false   # 화살표 입력이 막힌 환경이면 자동으로 번호 입력으로 바뀜
 $script:WrExe = $null; $script:WrPre = @()
@@ -49,7 +50,7 @@ function Confirm-YesNo { param([string]$Message)
 }
 
 function Pick-Project {
-    $folders = @(Get-ChildItem -Path $Base -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+    $folders = @(Get-ChildItem -LiteralPath $Base -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
     Write-Host '내 프로젝트 폴더 / Your project folders:' -ForegroundColor Cyan
     if ($folders.Count -eq 0) {
         Write-Host '   (아직 없습니다. 먼저 [4] 새 프로젝트를 만드세요.)' -ForegroundColor Yellow
@@ -60,7 +61,7 @@ function Pick-Project {
     $p = Read-Host '사용할 폴더 이름 / Folder name'
     if ([string]::IsNullOrWhiteSpace($p)) { return $null }
     $wd = Join-Path $Base $p
-    if (-not (Test-Path $wd)) { Write-Host '그런 폴더가 없습니다. / Not found.' -ForegroundColor Red; return $null }
+    if (-not (Test-Path -LiteralPath $wd)) { Write-Host '그런 폴더가 없습니다. / Not found.' -ForegroundColor Red; return $null }
     return $wd
 }
 
@@ -127,7 +128,7 @@ function Show-Menu-Typed {
 
 function Open-Bat { param([string]$Name)
     $f = Join-Path $KitRoot $Name
-    if (Test-Path $f) { Start-Process -FilePath $f } else { Write-Host ("$Name 을 찾지 못했습니다.") -ForegroundColor Red; Pause-Back }
+    if (Test-Path -LiteralPath $f) { Start-Process -FilePath $f -WorkingDirectory ([Management.Automation.WildcardPattern]::Escape($KitRoot)) } else { Write-Host ("$Name 을 찾지 못했습니다.") -ForegroundColor Red; Pause-Back }
 }
 
 # ── 시작: npm 경로 잡고 Wrangler 실행기 결정 ──────────────────────
@@ -254,7 +255,7 @@ Resolve-Wrangler
             Clear-Host; Write-Host '===== 테스트 / Test =====' -ForegroundColor Cyan
             $wd = Pick-Project
             if ($wd) {
-                Push-Location $wd
+                Push-Location -LiteralPath $wd
                 Write-Host ''
                 Write-Host '내 컴퓨터에서만 미리 켜 봅니다 (아직 인터넷에 올리는 게 아닙니다).' -ForegroundColor Yellow
                 Write-Host '  - 화면에 http://localhost:8787 같은 주소가 나오면, 그 주소를 브라우저에 넣어 확인.'
@@ -283,7 +284,7 @@ Resolve-Wrangler
                 $env:KIT_CHECK_TASK = 'deploy'
                 & (Join-Path $PSScriptRoot 'check_deploy.ps1')
                 if ($LASTEXITCODE -eq 0) {
-                    Push-Location $wd
+                    Push-Location -LiteralPath $wd
                     Invoke-Wr 'deploy'
                     $rc = $LASTEXITCODE
                     Pop-Location

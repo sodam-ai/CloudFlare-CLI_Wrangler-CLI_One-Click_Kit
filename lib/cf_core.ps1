@@ -133,6 +133,12 @@ function New-KitProject([string]$kit, [string]$kind, [string]$name) {
     if (Test-Path -LiteralPath $dest) { return 'exists' }
     $src = Join-Path $kit ('lib\templates\' + $kind)
     if (-not (Test-Path -LiteralPath $src)) { return 'template' }
+    # 같은 이름으로 올린 기록이 남아 있으면 이 새 폴더는 '내가 올린 것'이 아닙니다. 덮어쓰기 전에 묻게 합니다.
+    $rec = (Get-KitRecords $kit)[$name]
+    if ($rec) {
+        try { Set-KitRecord $kit $name @{ name = [string]$rec.name; url = [string]$rec.url; when = [string]$rec.when; account = [string]$rec.account; stale = $true } }
+        catch { return 'record' }
+    }
     Copy-Item -LiteralPath $src -Destination $dest -Recurse
     $config = Join-Path $dest 'wrangler.jsonc'
     $text = [IO.File]::ReadAllText($config, [Text.Encoding]::UTF8).Replace('__NAME__', $name)
@@ -162,7 +168,8 @@ function Find-KitSecrets([string]$dir, [int]$limit = 20000) {
                 $stack.Push($i.FullName)
                 continue
             }
-            $files.Add($rel)
+            # 맨 위의 .assetsignore 는 '올리지 않을 목록'이라 공개되지 않습니다.
+            if ($rel -ne '.assetsignore') { $files.Add($rel) }
             # Wrangler 는 바로 가기 파일을 따라가서 올리므로, 폴더 밖의 내용이 공개될 수 있습니다.
             if ($i.LinkType -eq 'SymbolicLink') { $partial = $true }
             $n = $i.Name
@@ -394,7 +401,7 @@ function Get-KitNameState($check) {
 # 대시보드가 같은 계정으로 올린 기록이 있으면 '내가 올린 것'입니다. 계정이 확실하지 않으면 아닙니다.
 function Test-KitOwnPublish($check, [string]$kit) {
     $rec = (Get-KitRecords $kit)[(Split-Path -Leaf $check.dir)]
-    if (-not $rec -or [string]$rec.name -cne $check.name -or -not $rec.account) { return $false }
+    if (-not $rec -or $rec.stale -or [string]$rec.name -cne $check.name -or -not $rec.account) { return $false }
     $id = [string]$check.account
     if (-not $id) { $id = [string]$env:CLOUDFLARE_ACCOUNT_ID }
     if (-not $id) {
