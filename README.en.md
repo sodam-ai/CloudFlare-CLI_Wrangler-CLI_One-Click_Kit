@@ -3,7 +3,7 @@
 [한국어](./README.md) | **English**
 
 A Windows helper that lets you publish your own small program or web page to the internet **without knowing any commands**.
-Double-click one file (`시작하기.bat` or `START.bat`), a window opens with Korean labels, and you just press buttons.
+Double-click one file (`시작하기.bat`, "Start here"), a window opens with Korean labels, and you just press buttons.
 
 > This is an **unofficial, independently made tool**. It is not made, sponsored or endorsed by Cloudflare, Inc.
 
@@ -11,7 +11,7 @@ Double-click one file (`시작하기.bat` or `START.bat`), a window opens with K
 
 *The screen above was captured with sample data (`you@example.com` and `example.workers.dev` are fake values).*
 
-**Version:** this document describes release `v1.1.1`.
+**Version:** this document describes release `v1.2.0`.
 
 ---
 
@@ -102,7 +102,7 @@ First, the unfamiliar words in plain language.
 | Optional item | Why | Without it |
 |---|---|---|
 | Microsoft Edge or Google Chrome | Shows the dashboard **window** | The arrow-key menu in the black window opens instead |
-| winget (Windows package installer) | Used by `INSTALL.bat` to install Node.js | The Node.js download page opens |
+| winget (Windows package installer) | Used by `고급\INSTALL.bat` to install Node.js | The Node.js download page opens |
 | Git | To clone the code or develop | Download the ZIP instead |
 | Your own domain | To use your own address instead of `workers.dev` | Keep using the `workers.dev` address |
 
@@ -144,7 +144,7 @@ The kit itself **needs no installation**; use it straight from the extracted fol
 
 ### Way A — in the dashboard window (recommended)
 
-1. Double-click `START.bat` (same as `시작하기.bat`). If a blue **"Windows protected your PC"** screen appears, press **More info → Run anyway**.
+1. Double-click `시작하기.bat` ("Start here"). If a blue **"Windows protected your PC"** screen appears, press **More info → Run anyway**.
 2. If the **지금 할 일** (what to do now) box shows **Node.js 설치**, press it. The button does not appear if Node.js is already there.
 3. Then press **Wrangler 설치**.
 
@@ -152,15 +152,15 @@ The kit itself **needs no installation**; use it straight from the extracted fol
 
 ### Way B — in the black window
 
-Double-click `INSTALL.bat`. After four steps you should see **ALL DONE**, and the dashboard window opens.
-If Node.js is missing, `INSTALL.bat` tries to install it with **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use Way A or install from nodejs.org yourself.
+Double-click `고급\INSTALL.bat`. After four steps you should see **ALL DONE**, and the dashboard window opens.
+If Node.js is missing, `고급\INSTALL.bat` tries to install it with **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use Way A or install from nodejs.org yourself.
 
 ### Where things are installed
 
 | Item | Location | Administrator rights |
 |---|---|---|
 | Node.js (window button) | Under `%LOCALAPPDATA%\Programs\node-portable`, added only to your account's PATH | Not needed |
-| Node.js (`INSTALL.bat`, winget) | The default location of the Node.js installer | Windows may ask |
+| Node.js (`고급\INSTALL.bat`, winget) | The default location of the Node.js installer | Windows may ask |
 | Wrangler | npm global folder (check with `npm config get prefix`) | Usually not needed |
 | Your projects | `my-workers\` inside the kit folder | Not needed |
 
@@ -174,7 +174,7 @@ Once installation is done, press these in order.
 
 | Step | Do this | Expected result |
 |---|---|---|
-| 1 | Double-click `START.bat` | The dashboard window opens |
+| 1 | Double-click `시작하기.bat` | The dashboard window opens |
 | 2 | **로그인하기** (log in) → **Allow** in the browser → **로그인했어요 (다시 확인)** (I logged in) in the window | Your e-mail appears in the login box |
 | 3 | Under **새로 만들기** (create new) choose `웹페이지` (web page), type `my-first-page` → **만들기** (create) | `my-first-page` appears in the list |
 | 4 | **고치기** (edit) → change the text in Notepad and press `Ctrl+S` | Saved |
@@ -192,10 +192,9 @@ Everything is started by **opening the kit folder in File Explorer and double-cl
 | File | What opens | When | Needed first |
 |---|---|---|---|
 | `시작하기.bat` | Dashboard window | **Everyday** | Nothing |
-| `START.bat` | Exactly the same (English name) | Everyday | Nothing |
-| `INSTALL.bat` | Black-window installer | To install from the black window | Nothing |
-| `RUN.bat` | Full 21-item menu | Advanced features | Node.js, Wrangler |
-| `UNINSTALL.bat` | Removal | When removing | Node.js, npm |
+| `고급\INSTALL.bat` | Black-window installer | To install from the black window | Nothing |
+| `고급\RUN.bat` | Full 21-item menu | Advanced features | Node.js, Wrangler |
+| `고급\UNINSTALL.bat` | Removal | When removing | Node.js, npm |
 
 - **Closing the window ends it.** A job in progress is finished first.
 - If the window cannot open (no Edge or Chrome, or it does not appear within 30 seconds), the **arrow-key menu** opens in the black window. Use `↑` `↓` and `Enter`, or a number key. Close with `Q` or `0`.
@@ -293,7 +292,7 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 |---|---|
 | 1 · 2 · 3 | Check version · Log in · My account |
 | 4 · 5 · 6 | New project · Test on my PC · Deploy |
-| 7 · 8 · 9 · 0 | Log out · Full menu (`RUN.bat`) · Remove tool · Close |
+| 7 · 8 · 9 · 0 | Log out · Full menu (`고급\RUN.bat`) · Remove tool · Close |
 
 If Node.js or Wrangler is missing, only the entries needed to install them are shown.
 
@@ -325,7 +324,7 @@ You do not have to type any. This table shows what the buttons do behind the sce
 
 ### Full menu (`RUN.bat`, 21 items)
 
-Double-click `RUN.bat`, or press **전체 메뉴 (검은 창)** (full menu) in the window, then type a number and press Enter.
+Double-click `고급\RUN.bat`, or press **전체 메뉴 (검은 창)** (full menu) in the window, then type a number and press Enter.
 
 | No. | Meaning | No. | Meaning |
 |---|---|---|---|
@@ -443,7 +442,7 @@ Most problems are solved by **① closing the window and the black windows → �
 | More than one config file | Keep only `wrangler.jsonc` |
 | `CLOUDFLARE_` values in `.env` | Delete those lines, or use the full menu |
 | Account differs from the one used to publish | Log in to that account, or choose it |
-| No **take down** button | It appears only for things published from the window. Otherwise use `RUN.bat` 12 |
+| No **take down** button | It appears only for things published from the window. Otherwise use `고급\RUN.bat` 12 |
 | Record file could not be saved | Check that `my-workers\.published.json` is not read-only |
 | Window lost its connection | Close it and run `시작하기.bat` again |
 | `address already in use` | Press `x` in the other preview window |
@@ -463,7 +462,7 @@ Most problems are solved by **① closing the window and the black windows → �
 
 **Does the kit take my information?** The kit has no feature that sends anything to its author. See [section 17](#17-security-and-data-flow).
 
-**Can I use it in English?** The dashboard text is Korean. `RUN.bat` and `INSTALL.bat` show English and Korean together.
+**Can I use it in English?** The dashboard text is Korean. `고급\RUN.bat` and `고급\INSTALL.bat` show English and Korean together.
 
 ## 15. Update and remove
 
@@ -471,14 +470,14 @@ Most problems are solved by **① closing the window and the black windows → �
 
 | What | How |
 |---|---|
-| Wrangler | **도구 → Wrangler 업데이트** (tools → update Wrangler) in the window, or `RUN.bat` 2 |
+| Wrangler | **도구 → Wrangler 업데이트** (tools → update Wrangler) in the window, or `고급\RUN.bat` 2 |
 | Node.js | Newest LTS from nodejs.org. For the kit's portable Node.js, the install button fetches a new version when it is older than 22.19 |
 | The kit | Extract the new ZIP into a **new folder** and move the whole `my-workers` folder from the old one |
 
 ### Remove
 
 1. To stop sharing what you published, **take it down first**.
-2. Press **도구 → Wrangler 제거** (tools → remove Wrangler) in the window (black window: `UNINSTALL.bat`, type `YES`).
+2. Press **도구 → Wrangler 제거** (tools → remove Wrangler) in the window (black window: `고급\UNINSTALL.bat`, type `YES`).
 3. Choose there whether saved login information is removed too.
 
 **What stays:** Node.js (including the portable one the kit downloaded) and its PATH entry, the `my-workers` folder, and what you published to Cloudflare. Delete the kit folder yourself (move `my-workers` first if you need it).
@@ -530,7 +529,7 @@ flowchart TB
 | `cf_core.ps1` | Rules shared by window and black window (names, secret files, records) |
 | `read_config.js` | Reads the config file using Wrangler's own config reader |
 | `console_task.ps1` | Tasks a person must watch (login, preview, delete) |
-| `start.ps1` · `RUN.bat` · `check_deploy.ps1` | Black-window menus and the pre-publish check |
+| `start.ps1` · `고급\RUN.bat` · `check_deploy.ps1` | Black-window menus and the pre-publish check |
 | `install_node.ps1` | Downloads Node.js from nodejs.org |
 | `my-workers` | Your projects and the publish record |
 
@@ -576,7 +575,7 @@ In words: ① the window asks for a check, and the server inspects the config an
 | Cloudflare | Log in, check, publish, take down | Login information, the files and settings you publish |
 | npm registry | Installing · updating Wrangler | Downloading Wrangler |
 | nodejs.org | Installing Node.js | Downloading Node.js |
-| winget sources | Installing Node.js with `INSTALL.bat` | Downloading Node.js |
+| winget sources | Installing Node.js with `고급\INSTALL.bat` | Downloading Node.js |
 
 ### 17-3. What is stored on your PC
 
@@ -596,7 +595,7 @@ In words: ① the window asks for a check, and the server inspects the config an
 - The checked config file is the one used for publishing.
 - Deleting requires **a person to press `y`** in the black window.
 
-**What the kit cannot stop:** passwords written inside code, direct runs from `RUN.bat` 9–18, and malicious code in a project someone gave you. **Run only projects you trust.** This kit has not been audited by an outside security expert.
+**What the kit cannot stop:** passwords written inside code, direct runs from `고급\RUN.bat` 9–18, and malicious code in a project someone gave you. **Run only projects you trust.** This kit has not been audited by an outside security expert.
 
 ## 18. Files and documents
 
@@ -604,8 +603,9 @@ In words: ① the window asks for a check, and the server inspects the config an
 
 ```text
 kit folder
-├─ 시작하기.bat / START.bat      open the dashboard
-├─ INSTALL.bat · RUN.bat · UNINSTALL.bat
+├─ 시작하기.bat                   open the dashboard
+├─ 고급/                          black-window tools (install · menu · remove)
+│  └─ INSTALL.bat · RUN.bat · UNINSTALL.bat
 ├─ lib/
 │  ├─ open_dashboard.ps1 · cf_server.ps1 · dashboard.html
 │  ├─ cf_core.ps1 · read_config.js · console_task.ps1
@@ -662,6 +662,16 @@ node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs
 ## 20. Change summary
 
 Written from the Git history. Click to expand.
+
+<details>
+<summary><strong>v1.2.0 — 2027-01-01</strong></summary>
+
+- One launcher at the top (`시작하기.bat`). `INSTALL.bat`, `RUN.bat` and `UNINSTALL.bat` moved to the `고급` ("advanced") folder; `START.bat` removed
+- Window title changed to "원클릭 키트 for Cloudflare" (One-Click Kit for Cloudflare)
+- One place decides what to block and what to ask, so the window and the black window behave the same
+- Paths in a container's `images` setting are also checked for being outside the project
+
+</details>
 
 <details>
 <summary><strong>v1.1.1 — 2027-01-01</strong></summary>

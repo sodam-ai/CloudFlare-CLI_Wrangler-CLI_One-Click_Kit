@@ -5,7 +5,7 @@ Even when an English screen appears, you can look up its meaning here.
 
 > This guide covers **install / run / use / how it works / quick start / prerequisites /
 > download / troubleshooting / workflow / file & doc locations / commands / license**.
-> Pictures and fuller explanations are in [README.en.md](./README.en.md). This guide describes release `v1.1.1`.
+> Pictures and fuller explanations are in [README.en.md](./README.en.md). This guide describes release `v1.2.0`.
 
 ---
 
@@ -71,8 +71,8 @@ This causes double-click to do nothing, or a blue warning popup. Unlock it **onc
 
 | Program | What | Note |
 |---|---|---|
-| **Node.js** (22.19+) | The part Wrangler runs on | Button in the window, or `INSTALL.bat` |
-| **Wrangler** | Cloudflare's official CLI tool | Button in the window, or `INSTALL.bat` |
+| **Node.js** (22.19+) | The part Wrangler runs on | Button in the window, or `고급\INSTALL.bat` |
+| **Wrangler** | Cloudflare's official CLI tool | Button in the window, or `고급\INSTALL.bat` |
 
 **Already on your computer:**
 
@@ -88,12 +88,12 @@ This causes double-click to do nothing, or a blue warning popup. Unlock it **onc
 
 ## 2. Install (once, at the very start)
 
-The easiest way is to **double-click `START.bat`**. A window opens and, if something is missing, shows an **install button**. Click it and wait.
+The easiest way is to **double-click `시작하기.bat`** ("Start here"). A window opens and, if something is missing, shows an **install button**. Click it and wait.
 
-If you prefer the black window, double-click `INSTALL.bat`. When four steps finish with **"ALL DONE"**, the dashboard window opens.
+If you prefer the black window, double-click `고급\INSTALL.bat`. When four steps finish with **"ALL DONE"**, the dashboard window opens.
 
 - The Node.js button installs **for your account only**, without an administrator prompt (official nodejs.org file, checksum verified).
-- If Node.js is missing, `INSTALL.bat` tries **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use the button in the window.
+- If Node.js is missing, `고급\INSTALL.bat` tries **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use the button in the window.
 - "Node.js is too old" means your Node.js is below 22.19. Install the newest **LTS**.
 
 > Installing downloads from the internet and can take **1–2 minutes**.
@@ -102,7 +102,7 @@ If you prefer the black window, double-click `INSTALL.bat`. When four steps fini
 
 ## 3. Start (your everyday entry point)
 
-Double-click `START.bat` (`시작하기.bat` is the same). The **dashboard window** opens. Its labels are Korean:
+Double-click `시작하기.bat`. The **dashboard window** opens. Its labels are Korean:
 
 | Part | What it does |
 |---|---|
@@ -135,7 +135,7 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 - A public folder outside the project is not published. Preview also asks first when it would touch your real account, data or outside code. A public folder containing a link (shortcut) file is not published.
 - The secret-file check looks at **file names** in the **public folder** only. It cannot find a password written inside code.
 - A new account needs a **workers.dev address** once; the window offers a button to open that screen.
-- Deploying from the black window (keyboard menu 6, `RUN.bat` 8) also asks when the name already exists.
+- Deploying from the black window (keyboard menu 6, `고급\RUN.bat` 8) also asks when the name already exists.
 
 ### Taking it down
 1. Press **인터넷에서 내리기** on the project.
@@ -144,7 +144,7 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 4. If it says `currently in use by other Workers`, something else depends on it: press **n**.
 5. Close the black window and press **지워졌는지 확인** (check it is gone). The address stops working. **This cannot be undone.** Your local files stay.
 
-The button works only for things deployed **from this window**, while logged in to **the same account**. Delete anything else from the full menu (`RUN.bat` 12).
+The button works only for things deployed **from this window**, while logged in to **the same account**. Delete anything else from the full menu (`고급\RUN.bat` 12).
 
 ---
 
@@ -161,13 +161,13 @@ The button works only for things deployed **from this window**, while logged in 
 | 5 | Test on my PC | Start the preview server |
 | 6 | Deploy | Real publish |
 | 7 | Log out | Sign out |
-| 8 | Full menu | Open RUN.bat (advanced 21-item menu) |
-| 9 | Remove this tool | Open UNINSTALL.bat (red · asks again) |
+| 8 | Full menu | Open 고급\RUN.bat (advanced 21-item menu) |
+| 9 | Remove this tool | Open 고급\UNINSTALL.bat (red · asks again) |
 | 0 | Close | Quit |
 
 ### 5-2. RUN.bat (full 21-item menu — English + Korean)
 
-`RUN.bat` shows English and Korean together. The dashboard button **전체 메뉴 (검은 창)** opens it too. Storage, secrets, rollback, live logs and deleting things not deployed from the window are here.
+`고급\RUN.bat` shows English and Korean together. The dashboard button **전체 메뉴 (검은 창)** opens it too. Storage, secrets, rollback, live logs and deleting things not deployed from the window are here.
 
 **Setup / Account**
 - 1) Check the Wrangler version
@@ -203,7 +203,7 @@ The button works only for things deployed **from this window**, while logged in 
 
 ## 6. How it works (what the kit does behind the scenes)
 
-1. `START.bat` runs `lib\open_dashboard.ps1`, which starts a small server reachable **only from your own PC** (127.0.0.1) and opens the window.
+1. `시작하기.bat` runs `lib\open_dashboard.ps1`, which starts a small server reachable **only from your own PC** (127.0.0.1) and opens the window.
 2. Buttons run the **real Wrangler commands** for you.
 3. Your projects live in **`my-workers`**. Published addresses are noted in `my-workers\.published.json`.
 4. Wrangler stores your login **on your computer** (`.wrangler` folder). Commands run through the kit turn Wrangler's usage statistics off.
@@ -216,11 +216,10 @@ The button works only for things deployed **from this window**, while logged in 
 
 | Name | What |
 |---|---|
-| `START.bat` | Opens the dashboard window (recommended) |
 | `시작하기.bat` | Same (Korean name) |
-| `INSTALL.bat` | Install (Node.js auto-included) |
-| `RUN.bat` | Full 21-item menu (EN+KR) |
-| `UNINSTALL.bat` | Safe removal |
+| `고급\INSTALL.bat` | Install (Node.js auto-included) |
+| `고급\RUN.bat` | Full 21-item menu (EN+KR) |
+| `고급\UNINSTALL.bat` | Safe removal |
 | `lib\` | Dashboard, keyboard menu, project templates (`lib\templates`) |
 | `my-workers\` | **Folder where your projects are saved** |
 
@@ -258,7 +257,7 @@ Black window only: `wrangler rollback` (RUN 10), `wrangler tail` (RUN 11), type 
 
 ## 9. Troubleshooting
 
-Most issues are solved by **① close the black window and reopen → ② run `INSTALL.bat` again → ③ restart the PC**.
+Most issues are solved by **① close the black window and reopen → ② run `고급\INSTALL.bat` again → ③ restart the PC**.
 
 | Symptom / message | Meaning / fix |
 |---|---|
@@ -270,10 +269,10 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 | Email not verified | Click the link in your Cloudflare sign-up mail |
 | Secret files would be published | Move the listed files **out of** the public folder |
 | More than one config file | Keep only `wrangler.jsonc` in the project folder |
-| Window lost its connection | Close it and run `START.bat` again |
+| Window lost its connection | Close it and run `시작하기.bat` again |
 | No file found to edit | Open it yourself with **폴더** |
 | The account differs from the one used to deploy | Log in to that account, or pick it in the window |
-| No **인터넷에서 내리기** button | It shows only for things deployed from this window; otherwise use `RUN.bat` 12 |
+| No **인터넷에서 내리기** button | It shows only for things deployed from this window; otherwise use `고급\RUN.bat` 12 |
 | "Record file could not be saved" | Check that `my-workers\.published.json` is not read-only |
 | `address already in use` | Press **x** in the other preview window |
 | `EPERM` / permission | Move the kit folder **outside OneDrive** |
@@ -284,7 +283,7 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 
 ## 10. Uninstall
 
-1. In the dashboard press **도구 → Wrangler 제거**. (Black window: `UNINSTALL.bat`, type `YES`.)
+1. In the dashboard press **도구 → Wrangler 제거**. (Black window: `고급\UNINSTALL.bat`, type `YES`.)
 2. You choose whether saved login data is removed too.
 3. If removal fails, it says so.
 4. **Node.js and your projects (`my-workers`) are kept.** No worries.
@@ -321,7 +320,7 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 - This kit **does not bundle or redistribute** Wrangler. Installing downloads it **directly from the official npm registry to your PC**. (So no Cloudflare code ships inside the kit.)
 
 ### 12-3. Node.js
-- It is not bundled. The install button or `INSTALL.bat` downloads it from official sources; it follows Node.js's own license (https://nodejs.org/).
+- It is not bundled. The install button or `고급\INSTALL.bat` downloads it from official sources; it follows Node.js's own license (https://nodejs.org/).
 
 ### 12-4. Trademarks (important)
 - "Cloudflare", "Workers", and "Wrangler" are **trademarks of Cloudflare, Inc.**
@@ -340,4 +339,4 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 
 ---
 
-To go back to the start, double-click **`START.bat`**. Just follow the ★ on screen.
+To go back to the start, double-click **`시작하기.bat`**. Just follow the ★ on screen.
