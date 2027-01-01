@@ -152,7 +152,7 @@ Resolve-Wrangler
             @{ Id='quit';      Num='0'; Label='닫기 / Close';                                          Section='준비 / Setup'; Kind='normal' }
         )
         $c = Show-Menu -Items $items -RecommendedId 'installer' -Header $h
-        if ($c -eq 'installer') { Open-Bat 'INSTALL.bat'; break }
+        if ($c -eq 'installer') { Open-Bat '고급\INSTALL.bat'; break }
         break
     }
 
@@ -184,7 +184,7 @@ Resolve-Wrangler
             Pause-Back
             continue
         }
-        elseif ($c -eq 'installer') { Open-Bat 'INSTALL.bat'; break }
+        elseif ($c -eq 'installer') { Open-Bat '고급\INSTALL.bat'; break }
         else { break }
     }
 
@@ -294,12 +294,12 @@ Resolve-Wrangler
             }
             Pause-Back
         }
-        'full' { Open-Bat 'RUN.bat' }
+        'full' { Open-Bat '고급\RUN.bat' }
         'remove' {
             Clear-Host
             Write-Host '===== 이 도구 제거 / Remove =====' -ForegroundColor Red
             Write-Host '주의: Wrangler 프로그램을 지웁니다. (Node.js·내 프로젝트는 남습니다)' -ForegroundColor Yellow
-            if (Confirm-YesNo '정말 제거 화면을 열까요? / Open remove screen?') { Open-Bat 'UNINSTALL.bat' }
+            if (Confirm-YesNo '정말 제거 화면을 열까요? / Open remove screen?') { Open-Bat '고급\UNINSTALL.bat' }
             else { Write-Host '취소했습니다.' -ForegroundColor Green; Start-Sleep -Seconds 1 }
         }
         'quit' { Clear-Host; Write-Host '안녕히 가세요. / Goodbye.' -ForegroundColor Green; break main }

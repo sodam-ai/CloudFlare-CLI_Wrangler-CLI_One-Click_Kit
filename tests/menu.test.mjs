@@ -31,7 +31,7 @@ function drive(box, command, args, steps) {
     child.on('close', (code) => { clearTimeout(timer); resolve({ code, out }); });
   });
 }
-const bat = (box, name, steps) => drive(box, process.env.ComSpec, ['/d', '/c', '.\\' + name], steps);
+const bat = (box, name, steps) => drive(box, process.env.ComSpec, ['/d', '/c', '.\\고급\\' + name], steps);
 const workers = (box, ...p) => path.join(box.kit, 'my-workers', ...p);
 const BACK = 'Press ENTER to go back';
 const MENU = 'Type a number and press ENTER';
@@ -126,7 +126,7 @@ test('INSTALL.bat: installs, then opens the dashboard; reports a failed install'
 
 test('INSTALL.bat: the version check accepts 22.19 and later only', () => {
   const box = makeSandbox();
-  const line = fs.readFileSync(path.join(box.kit, 'INSTALL.bat'), 'latin1').split('\r\n').find((l) => l.startsWith('node -e "'));
+  const line = fs.readFileSync(path.join(box.kit, '고급/INSTALL.bat'), 'latin1').split('\r\n').find((l) => l.startsWith('node -e "'));
   const code = line.slice('node -e "'.length, -1);
   for (const [version, status] of [['18.20.0', 1], ['22.18.9', 1], ['22.19.0', 0], ['24.0.0', 0]]) {
     const r = spawnSync(process.execPath, ['-e', `Object.defineProperty(process.versions,'node',{value:'${version}'});${code}`]);
@@ -229,4 +229,21 @@ test('black window deploy: asks before connecting an address or building a conta
   fs.writeFileSync(workers(box, 'Dockerfile'), 'FROM scratch\n');
   write({ containers: [{ class_name: 'C', image: '../Dockerfile' }] });
   assert.equal(check('y').status, 1, 'a Dockerfile outside the project is never built');
+});
+
+test('only one file to double-click at the top, and every launcher path exists', () => {
+  const repo = path.join(import.meta.dirname, '..');
+  assert.deepEqual(fs.readdirSync(repo).filter((f) => f.endsWith('.bat')), ['시작하기.bat']);
+  const start = fs.readFileSync(path.join(repo, 'lib/start.ps1'), 'utf8');
+  const server = fs.readFileSync(path.join(repo, 'lib/cf_server.ps1'), 'utf8');
+  const targets = [...start.matchAll(/Open-Bat '([^']+)'/g), ...server.matchAll(/Join-Path \$kit '([^']+\.bat)'/g)].map((m) => m[1]);
+  assert.equal(targets.length, 5);
+  for (const t of targets) assert.ok(fs.existsSync(path.join(repo, ...t.split('\\'))), t);
+});
+
+test('the advanced menus keep projects at the top of the kit, not inside 고급', { timeout: 120000 }, async () => {
+  const box = makeSandbox();
+  await bat(box, 'RUN.bat', [[MENU, '6'], ['/ Web page', '2\r\nmy-page'], [BACK, ''], [MENU, '0']]);
+  assert.ok(fs.existsSync(workers(box, 'my-page')));
+  assert.ok(!fs.existsSync(path.join(box.kit, '고급/my-workers')));
 });

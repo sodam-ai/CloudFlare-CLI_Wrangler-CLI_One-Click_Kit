@@ -3,7 +3,7 @@ chcp 949 >nul
 setlocal EnableDelayedExpansion
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-title Wrangler Toolkit - Install
+title One-Click Kit for Cloudflare - Install
 
 REM ==================================================
 REM   Cloudflare Wrangler - One-Click Install
@@ -11,8 +11,8 @@ REM   English + Korean. CP949 + CRLF + chcp 949.
 REM   Edit Korean via PowerShell CP949, NOT plain tools.
 REM ==================================================
 
-set "SCRIPT_DIR=%~dp0"
-set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+REM  이 파일은 "고급" 폴더에 있습니다. lib 과 my-workers 는 한 칸 위(키트 폴더)에 있습니다.
+for %%I in ("%~dp0..") do set "SCRIPT_DIR=%%~fI"
 cd /d "%SCRIPT_DIR%"
 
 cls

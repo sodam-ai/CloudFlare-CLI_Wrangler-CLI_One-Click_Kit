@@ -5,7 +5,7 @@ set "NoDefaultCurrentDirectoryInExePath=1"
 set "CLOUDFLARE_ENV="
 set "WRANGLER_SEND_METRICS=false"
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-title Wrangler Toolkit - Menu
+title One-Click Kit for Cloudflare - Menu
 
 REM ==================================================
 REM   Cloudflare Wrangler - One-Click Menu
@@ -14,8 +14,8 @@ REM   (the only combo that shows Korean in cmd safely).
 REM   Edit Korean via PowerShell CP949, NOT plain tools.
 REM ==================================================
 
-set "SCRIPT_DIR=%~dp0"
-set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+REM  이 파일은 "고급" 폴더에 있습니다. lib 과 my-workers 는 한 칸 위(키트 폴더)에 있습니다.
+for %%I in ("%~dp0..") do set "SCRIPT_DIR=%%~fI"
 cd /d "%SCRIPT_DIR%"
 
 where node >nul 2>&1
@@ -399,7 +399,7 @@ goto :MENU
 :BYE
 cls
 echo.
-echo Goodbye. Thanks for using the Wrangler Toolkit.
+echo Goodbye. Thanks for using the One-Click Kit for Cloudflare.
 echo 안녕히 가세요. 이용해 주셔서 고맙습니다.
 echo.
 exit /b 0
@@ -409,7 +409,7 @@ cls
 echo.
 echo [PROBLEM] Wrangler is not installed yet.
 echo [문제] 아직 Wrangler 가 설치되지 않았습니다.
-echo Please run INSTALL.bat first.  /  먼저 INSTALL.bat 을 실행하세요.
+echo Please run INSTALL.bat first.  /  먼저 고급 폴더의 INSTALL.bat 을 실행하세요.
 echo.
 set "RET_KEY="
 set /p "RET_KEY=Press ENTER to close  /  ENTER 누르면 닫힘: "
@@ -421,7 +421,7 @@ echo.
 echo [PROBLEM] Node.js is not on this computer yet.
 echo [문제] 이 컴퓨터에 아직 Node.js 가 없습니다.
 echo Please run INSTALL.bat first, or get Node.js from:
-echo 먼저 INSTALL.bat 을 실행하거나, 여기서 Node.js 를 받으세요:
+echo 먼저 고급 폴더의 INSTALL.bat 을 실행하거나, 여기서 Node.js 를 받으세요:
 echo https://nodejs.org/
 echo.
 set "RET_KEY="
