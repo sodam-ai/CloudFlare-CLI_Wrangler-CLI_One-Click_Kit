@@ -45,7 +45,7 @@ if ($c.secrets.Count -gt 0) {
     $c.secrets | ForEach-Object { Write-Host ('   - ' + $_) }
     Stop-Deploy '폴더 밖으로 옮긴 뒤 다시 하세요. / Move them out of the folder, then retry.'
 }
-if ($c.partial) { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요. / Could not check every file.' }
+if ($c.partial) { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요(바로 가기 파일이나 너무 많은 파일). / Could not check every file (links or too many files).' }
 if ($c.build) { Confirm-Run ('올리기 전에 이 명령이 실행돼요 / This command runs first: ' + (Get-KitShownText $c.build)) }
 # 같은 이름이 이미 있으면 덮어쓰게 되므로 묻습니다. 확인하지 못해도 묻습니다(대시보드와 같은 기준).
 Write-Host '같은 이름이 이미 있는지 확인하는 중... / Checking the name...'

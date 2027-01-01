@@ -153,7 +153,7 @@
     exists: '같은 이름의 폴더가 이미 있어요.',
     reserved: '윈도우가 쓰는 이름(con, nul, com1 등)은 쓸 수 없어요. 다른 이름을 써 주세요.',
     account: '계정이 여러 개예요. "지금 할 일"에서 계정을 먼저 골라 주세요.',
-    partial: '올릴 폴더의 파일을 다 확인하지 못해서 멈췄어요. 파일 수를 줄여 주세요.',
+    partial: '올릴 폴더의 파일을 다 확인하지 못해서 멈췄어요. 파일이 너무 많거나 바로 가기(링크)가 들어 있으면 그래요.',
     nourl: '올린 주소 기록이 없어요.',
     multiconfig: '설정 파일이 두 개 이상이에요. wrangler.jsonc 하나만 남겨 주세요.',
     envfile: '프로젝트의 .env 파일에 CLOUDFLARE_ 또는 WRANGLER_ 로 시작하는 값이 있어요. 확인한 것과 다르게 올라갈 수 있어 멈췄어요. 그 줄을 지우거나 "전체 메뉴"를 써 주세요.',
@@ -334,7 +334,7 @@
       }
       var domains = f.domains || [];
       if (domains.length) {
-        nodes.push(el('p', '아래 도메인을 이 프로젝트에 연결해요. 이미 다른 사이트에서 쓰는 주소라면 묻지 않고 이쪽으로 바뀝니다.', 'warn'));
+        nodes.push(el('p', '아래 주소를 이 프로젝트에 연결해요. 이미 운영 중인 사이트의 주소라면 그 화면 대신 이 프로젝트가 나옵니다.', 'warn'));
         nodes.push(list(domains));
       }
       ask('인터넷에 올릴까요?', nodes, '올리기').then(function (yes) { if (yes) checkAccountThenDeploy(project, domains.length > 0); });

@@ -45,3 +45,24 @@ test('a warning from Node does not break reading the config', () => {
   `);
   assert.equal(out, 'warned');
 });
+
+test('a local run asks for every setting that reaches past this PC', () => {
+  const box = makeSandbox();
+  const project = path.join(box.root, 'p');
+  fs.mkdirSync(project);
+  const file = path.join(project, 'wrangler.jsonc');
+  const risksOf = (config) => {
+    fs.writeFileSync(file, JSON.stringify(config));
+    const out = execFileSync(process.execPath, [path.join(box.kit, 'lib/read_config.js'), path.join(box.bin, 'node_modules/wrangler'), file], { encoding: 'utf8' });
+    return JSON.parse(Buffer.from(/KITCONFIG:(\S+)/.exec(out)[1], 'base64').toString('utf8')).risks.join(' | ');
+  };
+  // No local simulator exists for these, so `remote` is not needed to use the real account.
+  for (const key of ['ai', 'media']) assert.match(risksOf({ [key]: { binding: 'X' } }), new RegExp(`\\(${key}\\)`), key);
+  for (const key of ['ai_search', 'ai_search_namespaces', 'agent_memory', 'vpc_services', 'vpc_networks']) assert.match(risksOf({ [key]: [{ binding: 'X' }] }), new RegExp(`\\(${key}\\)`), key);
+  assert.match(risksOf({ containers: [{ class_name: 'C', image: './Dockerfile' }] }), /Docker/);
+  const db = (url) => ({ hyperdrive: [{ binding: 'H', id: 'x', localConnectionString: url }] });
+  assert.match(risksOf(db('postgres://db.example.com:5432/app')), /hyperdrive/);
+  assert.match(risksOf(db('postgres://localhost@db.example.com/app')), /hyperdrive/);
+  assert.equal(risksOf(db('postgres://127.0.0.1:5432/app')), '');
+  assert.equal(risksOf({ kv_namespaces: [{ binding: 'K', id: 'x' }], ai_search: [], vpc_services: [] }), '', 'plain local settings do not ask');
+});

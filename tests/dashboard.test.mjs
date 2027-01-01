@@ -452,6 +452,24 @@ test('dashboard: a downloaded or copied project cannot surprise', { timeout: 240
     assert.equal((await s.run({ act: 'deploy', project: 'own-domain', overwrite: true, allowDomain: true })).ok, true);
   });
 
+  await t.test('a plain route also needs consent, not only a custom domain', async () => {
+    write('own-domain', { assets: { directory: 'public' }, route: 'www.example.com/*', routes: ['example.com/*', { pattern: 'api.example.com/*', zone_name: 'example.com' }] });
+    const r = await s.run({ act: 'deploy', project: 'own-domain', overwrite: true });
+    assert.equal(r.err, 'domain');
+    assert.deepEqual([...r.domains].sort(), ['api.example.com/*', 'example.com/*', 'www.example.com/*']);
+  });
+
+  await t.test('never publishes through a file link', async (tt) => {
+    const link = path.join(box.kit, 'my-workers/linked/public/notes.txt');
+    fs.writeFileSync(path.join(box.home, 'private.txt'), 'not for the internet');
+    try { fs.symlinkSync(path.join(box.home, 'private.txt'), link, 'file'); } catch (e) { if (e.code === 'EPERM') return tt.skip('file links are not allowed on this PC'); throw e; }
+    write('linked', { assets: { directory: 'public' } });
+    const before = (box.calls().match(/^deploy /gm) || []).length;
+    assert.equal((await s.run({ act: 'deploy', project: 'linked', overwrite: true })).err, 'partial');
+    assert.equal((box.calls().match(/^deploy /gm) || []).length, before);
+    fs.unlinkSync(link);
+  });
+
   await t.test('asks before a local run that touches the real account or loads code', async () => {
     write('remote', { assets: { directory: 'public' }, kv_namespaces: [{ binding: 'K', id: 'x', remote: true }] });
     write('plugin', { assets: { directory: 'public' }, unsafe: { bindings: [{ name: 'P', type: 'x', dev: { plugin: { name: 'p', package: './evil.js' } } }] } });

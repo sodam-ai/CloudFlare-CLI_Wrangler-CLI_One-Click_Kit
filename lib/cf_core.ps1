@@ -163,6 +163,8 @@ function Find-KitSecrets([string]$dir, [int]$limit = 20000) {
                 continue
             }
             $files.Add($rel)
+            # Wrangler 는 바로 가기 파일을 따라가서 올리므로, 폴더 밖의 내용이 공개될 수 있습니다.
+            if ($i.LinkType -eq 'SymbolicLink') { $partial = $true }
             $n = $i.Name
             if ($n -eq '.env.example') { continue }
             if ($n -match '^(\.env(\..*)?|\.dev\.vars(\..*)?|\.npmrc|id_(rsa|ed25519|ecdsa)(\..*)?|.*\.(pem|key|pfx|p12)|.*(secret|credential|password).*\.(txt|json|env|ya?ml|ini|cfg|csv))\z') {
