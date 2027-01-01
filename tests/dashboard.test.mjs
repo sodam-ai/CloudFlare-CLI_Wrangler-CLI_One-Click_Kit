@@ -540,4 +540,20 @@ test('dashboard: a container build is not run without consent', { timeout: 24000
     for (const act of ['preview', 'deploy']) assert.equal((await s.run({ act, project: 'boxed', overwrite: true, allowBuild: true })).err, 'outsidecontainer', act);
     assert.equal((box.calls().match(/^deploy /gm) || []).length, before);
   });
+
+  await t.test('every local path of a container counts, also in the images map', async () => {
+    const outside = [
+      { image: './Dockerfile', image_build_context: '..' },
+      { images: { a: { dockerfile: '../Dockerfile' } } },
+      { images: { a: { dockerfile: './Dockerfile', build_context: '..' } } },
+      { images: { a: { dockerfile: './Dockerfile', build_context: '../not-there' } } },
+    ];
+    for (const item of outside) {
+      fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'boxed', containers: [{ class_name: 'C', ...item }] }));
+      assert.equal((await s.run({ act: 'preview', project: 'boxed', allowBuild: true })).err, 'outsidecontainer', JSON.stringify(item));
+    }
+    // A registry image is not a local path.
+    write('registry.example.com/team/app:1');
+    assert.equal((await s.run({ act: 'preview', project: 'boxed', allowBuild: true })).ok, true);
+  });
 });
