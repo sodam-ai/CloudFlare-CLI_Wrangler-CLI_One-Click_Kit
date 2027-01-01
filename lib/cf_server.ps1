@@ -352,14 +352,13 @@ function Handle-Run($ctx, $body) {
             if ($f.account -and $act -cne 'preview' -and $f.account -cne (Get-KitAccountId)) { Send-Err $ctx 'accountconfig'; return }
             if ($act -ceq 'exists') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + ' --json' + $conf)) $f.dir $meta; break }
             # 연습 배포와 배포는 설정에 적힌 '배포 전 명령'을 실제로 실행하므로 동의가 필요합니다.
-            if ($f.blocked -ceq 'outsidecontainer') { Send-Err $ctx $f.blocked; return }
-            if (($f.build -or $f.containers) -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build); risks = @($f.risks) } 409; return }
+            $gate = Get-KitGate $f $act
+            if ($gate.block -ceq 'secrets') { Send-Json $ctx @{ err = 'secrets'; files = @($f.secrets) } 409; return }
+            if ($gate.block) { Send-Err $ctx $gate.block; return }
+            if ($gate.run -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build); risks = @($f.risks) } 409; return }
             if ($act -ceq 'preview') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deploy --dry-run' + $conf)) $f.dir $meta; break }
-            if ($f.blocked) { Send-Err $ctx $f.blocked; return }
-            if ($f.secrets.Count -gt 0) { Send-Json $ctx @{ err = 'secrets'; files = @($f.secrets) } 409; return }
-            if ($f.partial) { Send-Err $ctx 'partial'; return }
             # 화면 없이 올리면 Wrangler 가 묻지 않고 도메인을 가져오므로, 여기서 먼저 동의를 받습니다.
-            if ($f.domains.Count -gt 0 -and -not (($body.allowDomain -is [bool]) -and $body.allowDomain)) { Send-Json $ctx @{ err = 'domain'; domains = @($f.domains) } 409; return }
+            if ($gate.domains -and -not (($body.allowDomain -is [bool]) -and $body.allowDomain)) { Send-Json $ctx @{ err = 'domain'; domains = @($f.domains) } 409; return }
             $rec = (Get-KitRecords $kit)[[string]$body.project]
             # '내가 올린 것'은 방금 확인한 계정과 기록의 계정이 같을 때만 인정합니다.
             $id = Get-KitAccountId
@@ -433,16 +432,16 @@ function Handle-Api($ctx, [string]$path, $req) {
                 [IO.File]::WriteAllText($empty, '{}')
                 # 지울지 묻는 것은 검은 창의 Wrangler 가 합니다(창 뒤에서 돌리면 스스로 '예'를 고릅니다).
                 $argLine += ' -Name ' + $t.name + ' -Account ' + $t.account + ' -Config "' + $empty + '"'
-                if ($env:KIT_NO_WINDOW -eq '1') { Send-Json $ctx @{ ok = $true }; return }
             }
             if ($task -ceq 'dev') {
                 $project = [string]$body.project
                 $f = Get-ProjectFacts $project
                 if ($f.err) { Send-Err $ctx $f.err; return }
                 # 'dev' 도 설정에 적힌 명령을 실행하므로 같은 동의가 필요합니다.
-                if (($f.build -or $f.risks.Count -gt 0) -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build); risks = @($f.risks) } 409; return }
+                if ((Get-KitGate $f 'dev').run -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build); risks = @($f.risks) } 409; return }
                 $argLine += ' -Project "' + $project + '"'
             }
+            if ($env:KIT_NO_WINDOW -eq '1') { Send-Json $ctx @{ ok = $true }; return }
             Start-Process -FilePath $ps -ArgumentList $argLine -WorkingDirectory $env:SystemRoot
             Send-Json $ctx @{ ok = $true }; return
         }
