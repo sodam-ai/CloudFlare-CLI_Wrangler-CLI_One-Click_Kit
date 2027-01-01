@@ -1,15 +1,18 @@
-Cloudflare Wrangler One-Click Kit
-Copyright 2026 SoDam AI Studio
+One-Click Kit for Cloudflare Wrangler
+Copyright 2026-2027 SoDam AI Studio
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+An additional permission for projects made from the templates in
+lib/templates/ is given in TEMPLATE-PERMISSION.txt.
 
 ----------------------------------------------------------------------
 Third-party components
 ----------------------------------------------------------------------
 
 This kit is a convenience launcher. It does NOT bundle or redistribute
-Cloudflare Wrangler. When you run INSTALL.bat, Wrangler is downloaded
-from the public npm registry and installed on your own computer.
+Cloudflare Wrangler or Node.js. When you press an install button in the
+window or run INSTALL.bat, they are downloaded from their official
+sources and installed on your own computer.
 
 - Cloudflare Wrangler
   Source: https://github.com/cloudflare/workers-sdk
@@ -20,7 +23,9 @@ from the public npm registry and installed on your own computer.
 
 - Node.js (required runtime)
   Source: https://nodejs.org/
-  Installed separately by the user.
+  License: Node.js license (https://github.com/nodejs/node/blob/main/LICENSE)
+  Installed on the user's action: from nodejs.org (window button),
+  through winget (INSTALL.bat), or by the user.
 
 ----------------------------------------------------------------------
 Trademarks

@@ -117,7 +117,8 @@ function Get-KitProjects([string]$kit) {
 # 목록에 실제로 있는 폴더만 돌려줍니다(경로를 조합해 벗어날 수 없습니다).
 function Resolve-KitProject([string]$kit, [string]$name) {
     foreach ($d in @(Get-ChildItem -LiteralPath (Get-KitProjectsDir $kit) -Directory -ErrorAction SilentlyContinue)) {
-        if ($d.Name -ceq $name) { return $d.FullName }
+        # -ceq 는 눈에 안 보이는 문자를 무시하므로 글자 그대로 비교합니다.
+        if ([string]::Equals($d.Name, $name, [StringComparison]::Ordinal)) { return $d.FullName }
     }
     return $null
 }
@@ -213,6 +214,19 @@ function Test-KitEnvOverride([string]$dir) {
     return $false
 }
 
+# 경로가 폴더 안(또는 그 폴더 자체)에 있고, 중간에 밖으로 나가는 바로 가기가 없는지 봅니다.
+function Test-KitInside([string]$dir, [string]$path) {
+    try {
+        $root = [IO.Path]::GetFullPath($dir).TrimEnd('\')
+        $full = [IO.Path]::GetFullPath($path).TrimEnd('\')
+        if (-not ($full + '\').StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+        for ($p = $full; $p.Length -gt $root.Length; $p = [IO.Path]::GetDirectoryName($p)) {
+            if ((Test-Path -LiteralPath $p) -and (@('SymbolicLink', 'Junction') -contains (Get-Item -LiteralPath $p -Force).LinkType)) { return $false }
+        }
+        return $true
+    } catch { return $false }
+}
+
 # 배포·연습 전에 확인하는 것: 쓸 설정 파일, 공개될 파일, 비밀 파일, 배포 전 명령.
 #   err     = 이 폴더로는 아무것도 하지 않음
 #   blocked = 연습·테스트는 되지만 올리지 않음 (공개될 파일을 미리 확인할 수 없음)
@@ -230,11 +244,19 @@ function Get-KitProjectCheck([string]$dir, [string]$libDir) {
     if (-not $cfg) { return @{ err = 'config' } }
     if ($cfg.legacySite) { return @{ err = 'legacy' } }
     $check = @{ err = ''; blocked = ''; dir = $dir; node = $node; wr = $wr; name = [string]$cfg.name; build = [string]$cfg.build; account = [string]$cfg.accountId
-        config = @(Get-KitConfigFiles $dir)[0]; assets = ''; files = @(); fileCount = 0; secrets = @(); partial = $false }
+        config = @(Get-KitConfigFiles $dir)[0]; assets = ''; files = @(); fileCount = 0; secrets = @(); partial = $false
+        domains = @($cfg.domains | Where-Object { $_ } | ForEach-Object { Get-KitShownText $_ })
+        risks = @($cfg.risks | Where-Object { $_ } | ForEach-Object { Get-KitShownText $_ }) }
     if ($cfg.assetsDir) {
         $a = [string]$cfg.assetsDir
         $check.assets = $a
-        if (Test-Path -LiteralPath $a -PathType Container) {
+        # 프로젝트 밖의 폴더는 내 PC의 다른 파일일 수 있으므로 들여다보지도, 올리지도 않습니다.
+        if (-not (Test-KitInside $dir $a)) {
+            $check.blocked = 'outsideassets'
+            # 로컬 실행에서도 프로젝트의 코드가 그 폴더를 읽을 수 있으므로 동의를 받습니다.
+            $check.risks = @($check.risks) + ('프로젝트 밖의 폴더를 읽음: ' + (Get-KitShownText $a))
+        }
+        elseif (Test-Path -LiteralPath $a -PathType Container) {
             $s = Find-KitSecrets $a
             $check.fileCount = $s.files.Count
             $check.files = @($s.files | Select-Object -First 200)
@@ -242,36 +264,59 @@ function Get-KitProjectCheck([string]$dir, [string]$libDir) {
             $check.partial = $s.partial
         } else { $check.blocked = 'noassets' }
         # 배포 전 명령이 공개 폴더를 다시 만들 수 있으면 미리 본 파일이 올라간다는 보장이 없습니다.
-        if ($check.build) { $check.blocked = 'buildassets' }
+        if ($check.build -and $check.blocked -ne 'outsideassets') { $check.blocked = 'buildassets' }
     }
     return $check
 }
 
 # 배포 기록: my-workers\.published.json (프로젝트 폴더 밖이라 함께 올라가지 않습니다).
+# 읽을 수 없거나 반만 쓰인 파일이면 $null 입니다(빈 파일도 망가진 것으로 봅니다).
+function Read-KitRecordFile([string]$f) {
+    try {
+        $o = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        if ($o -isnot [Management.Automation.PSCustomObject]) { return $null }
+        $map = @{}
+        foreach ($p in $o.PSObject.Properties) { $map[$p.Name] = $p.Value }
+        return $map
+    } catch { return $null }
+}
+
 function Get-KitRecords([string]$kit) {
     $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
-    $map = @{}
-    if (Test-Path -LiteralPath $f) {
-        try {
-            $o = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json
-            foreach ($p in $o.PSObject.Properties) { $map[$p.Name] = $p.Value }
-        } catch {}
-    }
+    if (-not (Test-Path -LiteralPath $f)) { return @{} }
+    $map = Read-KitRecordFile $f
+    # 망가졌으면 바로 전에 잘 저장된 사본을 씁니다.
+    if ($null -eq $map) { $map = Read-KitRecordFile ($f + '.bak') }
+    if ($null -eq $map) { return @{} }
     return $map
+}
+
+# 임시 파일에 다 쓴 뒤 바꿔 넣습니다. 저장하지 못하면 예외가 납니다.
+function Save-KitRecords([string]$kit, $map) {
+    $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
+    $tmp = $f + '.tmp'
+    [IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject $map -Depth 5), (New-Object Text.UTF8Encoding($false)))
+    try {
+        if (-not (Test-Path -LiteralPath $f)) { [IO.File]::Move($tmp, $f) }
+        elseif ($null -ne (Read-KitRecordFile $f)) { [IO.File]::Replace($tmp, $f, $f + '.bak') }
+        else {
+            # 망가진 파일은 사람이 볼 수 있게 남기고, 잘 저장된 사본은 건드리지 않습니다.
+            Copy-Item -LiteralPath $f -Destination ($f + '.broken') -Force
+            [IO.File]::Replace($tmp, $f, [NullString]::Value)
+        }
+    } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
 }
 
 function Set-KitRecord([string]$kit, [string]$project, $value) {
     $map = Get-KitRecords $kit
     $map[$project] = $value
-    $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
-    [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $map -Depth 5), (New-Object Text.UTF8Encoding($false)))
+    Save-KitRecords $kit $map
 }
 
 function Remove-KitRecord([string]$kit, [string]$project) {
     $map = Get-KitRecords $kit
     $map.Remove($project)
-    $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
-    [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $map -Depth 5), (New-Object Text.UTF8Encoding($false)))
+    Save-KitRecords $kit $map
 }
 
 # '고치기'에서 여는 파일 하나: 웹페이지는 올릴 폴더의 index.html, 프로그램은 설정의 main.

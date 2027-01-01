@@ -19,7 +19,10 @@ $c = Get-KitProjectCheck $dir $PSScriptRoot
 if ($env:KIT_CHECK_TASK -eq 'dev') {
     # 설정을 읽어 '실행할 명령이 없다'고 확인된 때에만 묻지 않고 지나갑니다.
     if ($c.err) { Confirm-Run '설정을 미리 확인할 수 없어요. 설정에 적힌 명령이 실행될 수 있습니다. / Could not check the config; a command in it may run.' }
-    elseif ($c.build) { Confirm-Run ('켜면 이 명령이 실행돼요 / This command will run: ' + (Get-KitShownText $c.build)) }
+    else {
+        if ($c.build) { Confirm-Run ('켜면 이 명령이 실행돼요 / This command will run: ' + (Get-KitShownText $c.build)) }
+        if ($c.risks.Count -gt 0) { Confirm-Run ('켜면 이런 일이 일어나요 / This run will: ' + ($c.risks -join ' | ')) }
+    }
     exit 0
 }
 switch ($c.err) {
@@ -35,6 +38,7 @@ switch ($c.err) {
     default       { Stop-Deploy '설정 파일을 읽지 못해 멈췄어요. / Could not read the config file.' }
 }
 if ($c.blocked -eq 'buildassets') { Stop-Deploy '배포 전 명령이 공개 파일을 만드는 프로젝트라 미리 확인할 수 없어요. 명령 직접 입력(18번)을 쓰세요. / Built assets cannot be checked here.' }
+if ($c.blocked -eq 'outsideassets') { Stop-Deploy '올릴 폴더가 프로젝트 폴더 밖이라 멈췄어요. 내 PC의 다른 파일이 공개될 수 있어요. / The assets folder is outside the project.' }
 if ($c.blocked -eq 'noassets') { Stop-Deploy '올릴 폴더가 없어요. / The assets folder does not exist.' }
 if ($c.secrets.Count -gt 0) {
     Write-Host '올릴 폴더에 비밀 파일이 있어 멈췄어요. 인터넷에 공개될 수 있습니다. / Secret files would be published:' -ForegroundColor Red
