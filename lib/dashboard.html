@@ -96,7 +96,7 @@
       <button id="tLogout">로그아웃</button>
       <button id="tRemove" class="danger">Wrangler 제거</button>
     </div>
-    <p class="sub">저장소(KV·D1·R2), 비밀값, 되돌리기, 삭제, 실시간 기록은 "전체 메뉴"에서 합니다.</p>
+    <p class="sub">저장소(KV·D1·R2), 비밀값, 되돌리기, 실시간 기록, 그 밖의 삭제는 "전체 메뉴"에서 합니다.</p>
   </footer>
 </main>
 
@@ -161,7 +161,12 @@
     redirect: '다른 설정으로 바꿔 배포하는 파일(.wrangler/deploy/config.json)이 있어요. "전체 메뉴"를 써 주세요.',
     legacy: '옛 방식(site) 설정은 올릴 파일을 확인할 수 없어요. "전체 메뉴"를 써 주세요.',
     buildassets: '배포 전 명령이 공개 파일을 만드는 프로젝트라 미리 확인할 수 없어요. "전체 메뉴"를 써 주세요.',
-    noassets: '설정에 적힌 올릴 폴더가 없어요.'
+    noassets: '설정에 적힌 올릴 폴더가 없어요.',
+    nofile: '고칠 파일을 찾지 못했어요. "폴더"를 눌러 직접 열어 주세요.',
+    norecord: '이 창에서 올린 기록이 없어서 내릴 수 없어요. "전체 메뉴"를 써 주세요.',
+    confirm: '입력한 이름이 달라서 멈췄어요.',
+    login: '로그인이 안 되어 있어요. 먼저 로그인해 주세요.',
+    otheraccount: '지금 로그인한(고른) 계정이 이 프로젝트를 올렸던 계정과 달라요. 올렸던 계정으로 로그인하거나 계정을 골라 주세요.'
   };
   var REASONS = {
     subdomain: '계정에 인터넷 주소(workers.dev)가 아직 없어요. 아래 버튼으로 Cloudflare 화면(Workers & Pages)을 한 번 열면 만들어져요. 그다음 다시 올려 주세요.',
@@ -172,13 +177,13 @@
     node: 'Node.js 버전이 낮아요.',
     conflict: '인터넷에 있는 설정과 달라서 안전하게 멈췄어요. "전체 메뉴"에서 내용을 확인하고 진행해 주세요.',
     network: '인터넷 연결에 문제가 있어요. 연결을 확인하고 다시 해 주세요.',
-    neverdeployed: '아직 인터넷에 올린 적이 없어요. 올리고 나면 여기에 기록이 보여요.',
+    neverdeployed: '인터넷에 올라가 있지 않아요. 올리고 나면 여기에 기록이 보여요.',
     dataleft: '일부 로그인 정보 폴더를 지우지 못했어요.',
     other: '실패했어요. "자세한 기록 보기"를 확인해 주세요.'
   };
   var TITLES = {
     'install-node': 'Node.js 설치', 'install-wrangler': 'Wrangler 설치·업데이트', 'remove-wrangler': 'Wrangler 제거',
-    logout: '로그아웃', preview: '연습 (아직 올리지 않음)', deploy: '인터넷에 올리기', exists: '같은 이름 확인', history: '배포 기록'
+    logout: '로그아웃', preview: '연습 (아직 올리지 않음)', deploy: '인터넷에 올리기', exists: '같은 이름 확인', history: '배포 기록', delete: '인터넷에서 내리기'
   };
 
   function ask(title, nodes, okText) {
@@ -188,6 +193,7 @@
       body.textContent = '';
       nodes.forEach(function (n) { body.appendChild(n); });
       $('dlgOk').textContent = okText || '확인';
+      $('dlgOk').disabled = false;
       $('dlgOk').classList.toggle('hidden', okText === null);
       $('dlgCancel').textContent = okText === null ? '닫기' : '취소';
       var done = function (v) { $('dlgOk').onclick = $('dlgCancel').onclick = d.oncancel = null; d.close(); resolve(v); };
@@ -291,7 +297,8 @@
       if (r.act === 'deploy' && res.ok) msg = res.url ? '올렸어요! 주소: ' + res.url : '올렸어요. 주소는 Cloudflare 사이트에서 확인해 주세요.';
       if (r.act === 'preview' && res.ok) msg = '연습 결과 문제가 없어요. 아직 인터넷에 올라가지 않았습니다.';
       if (r.act === 'exists') msg = res.ok ? '확인했어요.' : (REASONS[res.reason] || REASONS.other);
-      if (byUser && !res.ok) msg = r.act === 'deploy' ? '중지했어요. 올라갔는지는 "기록"에서 확인해 주세요.' : '중지했어요.';
+      if (r.act === 'delete' && res.ok) msg = '인터넷에서 내렸어요. 내 PC의 파일은 그대로 남아 있어요.';
+      if (byUser && !res.ok) msg = r.act === 'deploy' ? '중지했어요. 올라갔는지는 "기록"에서 확인해 주세요.' : r.act === 'delete' ? '중지했어요. 내려갔는지는 "기록"에서 확인해 주세요.' : '중지했어요.';
       showJob(TITLES[r.act] || '작업', msg, res.ok ? 'ok' : byUser ? 'warn' : 'bad');
       if (r.act === 'deploy' && res.ok && res.url) $('jobButtons').appendChild(btn('내 사이트 열기', function () { api('/api/open', { kind: 'site', project: r.project }); }, 'primary'));
       if (res.reason === 'subdomain' || res.reason === 'email') $('jobButtons').appendChild(btn('Cloudflare 화면 열기', function () { api('/api/open', { kind: 'workers' }); }, 'primary'));
@@ -331,6 +338,38 @@
     });
   }
 
+  // 메모장으로 열고, 저장한 뒤에 할 일을 알려 줍니다.
+  function editFile(project) {
+    api('/api/open', { kind: 'edit', project: project }).then(function (r) {
+      if (!r.ok) { fail(r); return; }
+      $('jobLog').textContent = '';
+      $('jobDetails').open = false;
+      showJob('고치기', '메모장에서 ' + r.file + ' 을 열었어요. 글을 바꾸고 저장(Ctrl+S)한 뒤, "내 PC에서 보기"로 확인하고 "인터넷에 올리기"를 누르세요.', 'ok');
+      $('jobCard').scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  // 되돌릴 수 없으므로 이름을 그대로 입력해야 버튼이 눌립니다.
+  function takeDown(project, worker) {
+    var input = el('input'); input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false;
+    input.setAttribute('aria-label', '지울 이름 입력');
+    var answer = ask('인터넷에서 내릴까요?', [
+      el('p', '"' + worker + '" 를 Cloudflare 에서 지웁니다. 주소가 더 이상 열리지 않고 되돌릴 수 없어요. 내 PC의 파일은 남습니다.'),
+      el('p', '계속하려면 아래 칸에 ' + worker + ' 를 그대로 입력하세요.'), input], '내리기');
+    $('dlgOk').disabled = true;
+    input.addEventListener('input', function () { $('dlgOk').disabled = input.value !== worker; });
+    input.focus();
+    answer.then(function (yes) {
+      if (!yes || input.value !== worker) return;
+      var typed = input.value;
+      // 창 밖에서 계정을 바꿨을 수 있으니, 지우기 직전에 지금 계정을 다시 확인합니다.
+      run({ act: 'whoami' }, function (res) {
+        if (!res.ok) { showJob('할 수 없어요', REASONS[res.reason] || REASONS.other, 'bad'); return; }
+        run({ act: 'delete', project: project, confirm: typed });
+      });
+    });
+  }
+
   function startDev(body) {
     api('/api/console', body).then(function (r) {
       if (r.ok) return;
@@ -354,14 +393,21 @@
       var pre = btn('연습', function () { run({ act: 'preview', project: p.name }); });
       var dep = btn('인터넷에 올리기', function () { startDeploy(p.name); }, 'primary');
       var hist = btn('기록', function () { run({ act: 'history', project: p.name }); });
+      var fix = btn('고치기', function () { editFile(p.name); });
+      fix.disabled = !ready || p.type !== 'wrangler';
       dev.disabled = !state.wrangler || p.type !== 'wrangler';
       pre.disabled = !ready || p.type !== 'wrangler';
       dep.disabled = !ready || p.type !== 'wrangler' || !state.auth.loggedIn;
       hist.disabled = !ready || p.type !== 'wrangler' || !state.auth.loggedIn;
       if (!state.auth.loggedIn) dep.title = '먼저 로그인해 주세요';
-      [dev, pre, dep, hist].forEach(function (b) { row.appendChild(b); });
+      [fix, dev, pre, dep, hist].forEach(function (b) { row.appendChild(b); });
       if (p.url) row.appendChild(btn('사이트 열기', function () { api('/api/open', { kind: 'site', project: p.name }); }));
       row.appendChild(btn('폴더', function () { api('/api/open', { kind: 'folder', project: p.name }); }));
+      if (p.published) {
+        var off = btn('인터넷에서 내리기', function () { takeDown(p.name, p.worker); }, 'danger');
+        off.disabled = !ready || !state.auth.loggedIn;
+        row.appendChild(off);
+      }
       d.appendChild(row);
       if (p.type !== 'wrangler') d.appendChild(el('p', ERRORS[{ cf: 'cfproject', multi: 'multiconfig', redirect: 'redirect' }[p.type] || 'noconfig'], 'sub warn'));
       box.appendChild(d);

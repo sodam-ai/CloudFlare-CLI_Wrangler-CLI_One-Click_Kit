@@ -139,6 +139,12 @@ function Complete-Run {
                 $script:auth = $null
             }
         }
+        'delete' {
+            # 종료 코드만 믿지 않습니다. 지웠다는 말이 있거나 '그런 것이 없다'고 할 때만 성공입니다.
+            $res.ok = (($rc -eq 0 -and $text -match ('Successfully deleted ' + [regex]::Escape($r.name) + '(?![a-z0-9-])')) -or $text -match '\[code: 10007\]')
+            if ($res.ok) { Remove-KitRecord $kit $r.project; $script:checked.Remove($r.name) }
+            else { $res.reason = Get-FailReason $text }
+        }
         'logout' {
             $res.ok = ($rc -eq 0)
             if ($res.ok) { $script:auth = @{ known = $true; loggedIn = $false; email = ''; accounts = @() }; $script:account = ''; $script:checked = @{}; $script:authAt = $null }
@@ -227,9 +233,9 @@ function Get-State {
     $projects = @()
     foreach ($p in (Get-KitProjects $kit)) {
         $rec = $records[$p.name]
-        $url = ''; $when = ''
-        if ($rec) { $url = [string]$rec.url; $when = [string]$rec.when }
-        $projects += @{ name = $p.name; type = $p.type; url = $url; when = $when }
+        $url = ''; $when = ''; $worker = ''
+        if ($rec) { $url = [string]$rec.url; $when = [string]$rec.when; $worker = [string]$rec.name }
+        $projects += @{ name = $p.name; type = $p.type; url = $url; when = $when; published = [bool]$rec; worker = $worker }
     }
     $auth = $script:auth
     if (-not $auth) { $auth = @{ known = $false; loggedIn = $false; email = ''; accounts = @() } }
@@ -297,6 +303,22 @@ function Handle-Run($ctx, $body) {
             if ($data) { $lines += (New-Line $node.path $wr.js 'logout') }
             $lines += (New-Line $node.path $npm 'uninstall -g wrangler')
             $ok = Start-Run $act $lines $env:SystemRoot @{ data = $data }
+        }
+        'delete' {
+            $project = [string]$body.project
+            if (-not (Resolve-KitProject $kit $project)) { Send-Err $ctx 'project'; return }
+            $rec = (Get-KitRecords $kit)[$project]
+            if (-not $rec -or -not (Test-KitName ([string]$rec.name))) { Send-Err $ctx 'norecord'; return }
+            $name = [string]$rec.name
+            # 되돌릴 수 없으므로 이름을 그대로 입력해야 합니다.
+            if (-not (($body.confirm -is [string]) -and $body.confirm -ceq $name)) { Send-Err $ctx 'confirm' 400; return }
+            if (-not ($script:auth -and $script:auth.loggedIn)) { Send-Err $ctx 'login'; return }
+            if (@($script:auth.accounts).Count -gt 1 -and -not $script:account) { Send-Err $ctx 'account'; return }
+            $id = Get-KitAccountId
+            $fresh = ($script:authAt -and ((Get-Date) - $script:authAt).TotalSeconds -lt 120)
+            if (-not ($fresh -and $id -and [string]$rec.account -ceq $id)) { Send-Err $ctx 'otheraccount'; return }
+            # 설정 파일이나 .env 가 대상을 바꾸지 못하게, 빈 작업 폴더에서 올렸던 이름으로만 내립니다.
+            $ok = Start-Run $act @(New-Line $node.path $wr.js ('delete ' + $name)) $WorkDir @{ project = $project; name = $name; account = $id }
         }
         { $_ -ceq 'preview' -or $_ -ceq 'deploy' -or $_ -ceq 'exists' -or $_ -ceq 'history' } {
             $f = Get-ProjectFacts ([string]$body.project)
@@ -391,6 +413,15 @@ function Handle-Api($ctx, [string]$path, $req) {
         }
         '/api/open' {
             switch -CaseSensitive ([string]$body.kind) {
+                'edit' {
+                    $d = Resolve-KitProject $kit ([string]$body.project)
+                    if (-not $d) { Send-Err $ctx 'project'; return }
+                    $file = Get-KitEditFile $d $PSScriptRoot
+                    if (-not $file) { Send-Err $ctx 'nofile' 404; return }
+                    # 메모장은 파일을 실행하지 않고 글로만 엽니다.
+                    if ($env:KIT_NO_WINDOW -ne '1') { Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\notepad.exe') -ArgumentList ('"' + $file + '"') }
+                    Send-Json $ctx @{ ok = $true; file = $file.Substring([IO.Path]::GetFullPath($d).TrimEnd('\').Length + 1) }; return
+                }
                 'folder' {
                     $d = Get-KitProjectsDir $kit
                     if ([string]$body.project) { $d = Resolve-KitProject $kit ([string]$body.project) }

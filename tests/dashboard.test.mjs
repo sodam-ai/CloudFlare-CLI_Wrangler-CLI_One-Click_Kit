@@ -271,3 +271,98 @@ test('dashboard server', { timeout: 240000 }, async (t) => {
     await exited;
   });
 });
+
+test('dashboard: open the file to edit', { timeout: 240000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  const edit = (project) => s.call('/api/open', { kind: 'edit', project });
+  await s.call('/api/new', { kind: 'site', name: 'my-page' });
+  await s.call('/api/new', { kind: 'hello', name: 'my-hello' });
+
+  await t.test('web page: index.html; program: the main file', async () => {
+    assert.equal((await edit('my-page')).file, 'public\\index.html');
+    assert.equal((await edit('my-hello')).file, 'src\\index.js');
+    assert.equal((await edit('..')).err, 'project');
+  });
+
+  await t.test('never opens a file outside the project or one that is not text', async () => {
+    const dir = path.join(box.kit, 'my-workers', 'my-hello');
+    fs.writeFileSync(path.join(box.kit, 'my-workers', 'outside.js'), '//');
+    fs.writeFileSync(path.join(dir, 'tool.exe'), 'MZ');
+    for (const main of ['../outside.js', path.join(box.kit, 'my-workers', 'outside.js'), 'tool.exe', 'src/missing.js']) {
+      fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'my-hello', main }));
+      assert.equal((await edit('my-hello')).err, 'nofile', main);
+    }
+    fs.mkdirSync(path.join(box.root, 'elsewhere'));
+    fs.writeFileSync(path.join(box.root, 'elsewhere', 'index.js'), '//');
+    fs.symlinkSync(path.join(box.root, 'elsewhere'), path.join(dir, 'linked'), 'junction');
+    fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'my-hello', main: 'linked/index.js' }));
+    assert.equal((await edit('my-hello')).err, 'nofile');
+  });
+});
+
+test('dashboard: take a project off the internet', { timeout: 240000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  const other = [{ id: 'b'.repeat(32), name: 'two' }];
+  const down = (extra) => s.run({ act: 'delete', project: 'my-hello', confirm: 'my-hello', ...extra });
+  const published = async () => (await s.call('/api/state')).projects[0].published;
+  const deletes = () => box.calls().split('\n').filter((l) => l.startsWith('delete'));
+  await s.call('/api/new', { kind: 'hello', name: 'my-hello' });
+  await s.run({ act: 'whoami' });
+
+  await t.test('only something this window put online', async () => {
+    assert.equal(await published(), false);
+    assert.equal((await down()).err, 'norecord');
+    await s.run({ act: 'exists', project: 'my-hello' });
+    assert.equal((await s.run({ act: 'deploy', project: 'my-hello' })).ok, true);
+    assert.equal(await published(), true);
+  });
+
+  await t.test('needs the exact name typed', async () => {
+    for (const confirm of [undefined, '', 'MY-HELLO', 'my-hell', true]) assert.equal((await down({ confirm })).err, 'confirm');
+    assert.deepEqual(deletes(), []);
+  });
+
+  await t.test('only from the account it was published with, and only when logged in', async () => {
+    box.setMode({ accounts: other });
+    await s.run({ act: 'whoami' });
+    assert.equal((await down()).err, 'otheraccount');
+    box.setMode({ loggedIn: false });
+    await s.run({ act: 'whoami' });
+    assert.equal((await down()).err, 'login');
+    assert.deepEqual(deletes(), []);
+    box.setMode({});
+    await s.run({ act: 'whoami' });
+  });
+
+  await t.test('a failed or cancelled removal keeps the record', async () => {
+    for (const mode of ['fail', 'cancel']) {
+      box.setMode({ delete: mode });
+      assert.equal((await down()).ok, false, mode);
+      assert.equal(await published(), true, mode);
+    }
+    box.setMode({});
+  });
+
+  await t.test('removes the published name even if the config was changed since', async () => {
+    const config = path.join(box.kit, 'my-workers', 'my-hello', 'wrangler.jsonc');
+    fs.writeFileSync(config, JSON.stringify({ name: 'someone-else', account_id: 'c'.repeat(32) }));
+    fs.rmSync(path.join(box.root, 'account.log'), { force: true });
+    assert.equal((await down()).ok, true);
+    assert.equal(deletes().at(-1), 'delete my-hello');
+    assert.match(fs.readFileSync(path.join(box.root, 'account.log'), 'utf8'), new RegExp('delete ' + 'a'.repeat(32)));
+    assert.equal(await published(), false);
+    assert.ok(fs.existsSync(config), 'local files stay');
+  });
+
+  await t.test('already gone counts as removed', async () => {
+    const record = path.join(box.kit, 'my-workers', '.published.json');
+    fs.writeFileSync(record, JSON.stringify({ 'my-hello': { name: 'my-hello', url: '', when: 'x', account: 'a'.repeat(32) } }));
+    box.setMode({ delete: 'gone' });
+    assert.equal((await down()).ok, true);
+    assert.equal(await published(), false);
+  });
+});
