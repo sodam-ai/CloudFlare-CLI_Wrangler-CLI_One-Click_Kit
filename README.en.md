@@ -11,7 +11,7 @@ Double-click one file (`시작하기.bat`, "Start here"), a window opens with Ko
 
 *The screen above was captured with sample data (`you@example.com` and `example.workers.dev` are fake values).*
 
-**Version:** this document describes release `v1.2.0`.
+**Version:** this document describes release `v1.2.1`.
 
 ---
 
@@ -96,6 +96,7 @@ First, the unfamiliar words in plain language.
 | Web browser | - | Used for login and for viewing results | - |
 
 > The only thing you must do **yourself** is **sign up at Cloudflare**. Node.js and Wrangler are installed with buttons.
+> `22.19` is the minimum version the Wrangler package asks for (as of 2027-01-01, Wrangler 4.177.0).
 
 ### 3-3. Optional
 
@@ -132,6 +133,8 @@ Latest values: [pricing](https://developers.cloudflare.com/workers/platform/pric
 
 **Expected result:** the folder contains `시작하기.bat`, `README.md` and a `lib` folder.
 
+**If it fails:** the message `Some files are missing. Please EXTRACT the ZIP first` means you ran the file from inside the ZIP. Use **Extract All** as in step 5, then run it again from the extracted folder.
+
 Developers may clone with Git instead (optional):
 
 ```text
@@ -150,10 +153,13 @@ The kit itself **needs no installation**; use it straight from the extracted fol
 
 **Expected result:** two of the boxes at the top show `설치됨 v...` (installed). It may take 1–3 minutes.
 
+**If it fails:** open **자세한 기록 보기** (show details) in the window, check your internet connection and press the same button again.
+
 ### Way B — in the black window
 
 Double-click `고급\INSTALL.bat`. After four steps you should see **ALL DONE**, and the dashboard window opens.
 If Node.js is missing, `고급\INSTALL.bat` tries to install it with **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use Way A or install from nodejs.org yourself.
+If Node.js was installed through winget, **close the black window and run `고급\INSTALL.bat` once more** so that it goes on to install Wrangler.
 
 ### Where things are installed
 
@@ -172,14 +178,14 @@ The window button downloads a file (about 30 MB) from nodejs.org, checks its **S
 
 Once installation is done, press these in order.
 
-| Step | Do this | Expected result |
-|---|---|---|
-| 1 | Double-click `시작하기.bat` | The dashboard window opens |
-| 2 | **로그인하기** (log in) → **Allow** in the browser → **로그인했어요 (다시 확인)** (I logged in) in the window | Your e-mail appears in the login box |
-| 3 | Under **새로 만들기** (create new) choose `웹페이지` (web page), type `my-first-page` → **만들기** (create) | `my-first-page` appears in the list |
-| 4 | **고치기** (edit) → change the text in Notepad and press `Ctrl+S` | Saved |
-| 5 | **내 PC에서 보기** (preview on my PC) → press `b` in the black window | Your page opens in the browser; press `x` to stop |
-| 6 | **인터넷에 올리기** (publish) → check the file list → **올리기** (publish) | `올렸어요! 주소: https://....workers.dev` |
+| Step | Do this | Expected result | If it fails |
+|---|---|---|---|
+| 1 | Double-click `시작하기.bat` | The dashboard window opens | [13-1](#13-1-start-and-install) |
+| 2 | **로그인하기** (log in) → **Allow** in the browser → **로그인했어요 (다시 확인)** (I logged in) in the window | Your e-mail appears in the login box | [13-2](#13-2-login-and-account) |
+| 3 | Under **새로 만들기** (create new) choose `웹페이지` (web page), type `my-first-page` → **만들기** (create) | `my-first-page` appears in the list | Names allow only lower-case letters, digits and hyphens |
+| 4 | **고치기** (edit) → change the text in Notepad and press `Ctrl+S` | Saved | Open the file yourself with the **폴더** (folder) button |
+| 5 | **내 PC에서 보기** (preview on my PC) → press `b` in the black window | Your page opens in the browser; press `x` to stop | [13-4](#13-4-take-down-removal-other) |
+| 6 | **인터넷에 올리기** (publish) → check the file list → **올리기** (publish) | `올렸어요! 주소: https://....workers.dev` | [13-3](#13-3-publishing) |
 
 ![Screen before logging in. The what-to-do-now box has a log-in button](docs/images/dashboard-login.png)
 
@@ -220,15 +226,17 @@ Each project has `my-workers\<name>\wrangler.jsonc`. Find it with the **폴더**
 
 ### 8-2. Environment variables
 
-**There are no environment variables you need to set.** You log in through the browser.
+**There are no environment variables you need to set.** You log in through the browser. (An environment variable is a setting that Windows hands to programs.)
 
 | What the kit does for you | Why |
 |---|---|
-| `WRANGLER_SEND_METRICS=false` | Turns off usage statistics |
+| `WRANGLER_SEND_METRICS=false` | Turns off usage statistics. Applies to the window, the arrow-key menu and the full menu, not to `고급\INSTALL.bat` · `고급\UNINSTALL.bat` |
 | Clears `CLOUDFLARE_ENV` | So a different config section is not published than the one checked |
-| Sets `CLOUDFLARE_ACCOUNT_ID` | With several accounts, only the chosen one is used |
+| Sets `CLOUDFLARE_ACCOUNT_ID` | When the window publishes or shows history, only the chosen account is used (or the only one you have) |
 
-If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `CF_` or `WRANGLER_`, what gets published could differ from what was checked, so **the window stops**.
+**Values not in the table above are passed on exactly as you set them in Windows.** For example, if `CLOUDFLARE_API_TOKEN` is set, Wrangler uses that token instead of the browser login, so the log-in and log-out buttons may not behave as expected. If you once created it, search Windows for **환경 변수** ("environment variables") → **Edit environment variables for your account** to check and delete it. Reopen the window for the change to take effect.
+
+If a file in the project folder whose name starts with `.env` (except `.env.example`) has values starting with `CLOUDFLARE_`, `CF_` or `WRANGLER_`, what gets published could differ from what was checked, so **in the window, preview on my PC, dry run, publish and history stop**.
 
 ## 9. How to use
 
@@ -247,7 +255,7 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 |---|---|---|
 | **고치기** (edit) | Opens the file in Notepad (`public\index.html` for a web page, `src\index.js` for a program) | No |
 | **내 PC에서 보기** (preview) | Preview in a black window (`b` opens, `x` stops) | No |
-| **연습** (dry run) | Checks for problems without publishing | No |
+| **연습** (dry run) | Checks for problems without publishing. If the config has a command to run or a container, it really runs them after you consent | No |
 | **인터넷에 올리기** (publish) | Shows the files to be published, then publishes | Yes |
 | **기록** (history) | Past deployments | Yes |
 | **사이트 열기** (open site) | Opens the published address (shown only once published) | No |
@@ -262,7 +270,9 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 |---|---|
 | A secret file such as `.env` or `.pem` in the public folder | Does not publish and shows the file names |
 | The same name already exists in your account | Asks before overwriting |
-| The config has a pre-deploy command | Shows the command and asks for consent |
+| The config has a pre-deploy command (`build.command`) | A project with a public folder (web page) is not published. Otherwise shows the command and asks for consent |
+| The name or account differs from what you published before | Says **예전 주소가 인터넷에 남아요** (the old address stays online); you must press **그래도 올리기** (publish anyway) |
+| You deleted a published folder and made it again under the same name with the kit's **새로 만들기** | Does not trust your old record and asks again before overwriting. A folder you copy or make yourself in Explorer is not asked about |
 | The config connects an address (`route`, `routes`) | Shows the address and asks for consent |
 | The public folder is outside the project | Does not publish; also asks before previewing on your PC |
 | Preview would touch your real account, real data or outside code (`remote`, AI, VPC, containers, an outside database and so on) | Shows what it would touch and asks for consent |
@@ -271,6 +281,8 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 | You are confirmed to be logged out | Refuses publishing and history |
 
 > **Limit:** these checks are meant to **prevent mistakes**. They cannot stop every trick in a project that someone built to do harm. Do not run or publish a project when you do not know who made it.
+
+> **The table above describes the dashboard window.** Publishing from the black window differs in part ([9-5](#9-5-arrow-key-menu-in-the-black-window)).
 
 > **Caution:** the secret-file check looks at **file names**, and only in the **public folder**. It cannot find a password written inside your program code. Never write passwords or keys in code.
 
@@ -286,6 +298,9 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 
 **This cannot be undone.** The files on your PC stay.
 
+- If you delete a folder and make it again under the same name with the kit's **새로 만들기** (create new), it shows **전에 같은 이름으로 올린 주소** (address published before under this name). Taking it down there **deletes that earlier site.**
+- Deleting only the project folder leaves the site online and removes the button. **Take it down first.**
+
 ### 9-5. Arrow-key menu in the black window
 
 | Number | Menu |
@@ -295,6 +310,8 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 | 7 · 8 · 9 · 0 | Log out · Full menu (`고급\RUN.bat`) · Remove tool · Close |
 
 If Node.js or Wrangler is missing, only the entries needed to install them are shown.
+
+**Publishing from the black window (arrow-key menu 6, full menu 8) is not the same as the window.** It checks secret files, the public folder and the same name, but it keeps no publish record, so the window gets no **사이트 열기** (open site) or **인터넷에서 내리기** (take down) button for it. It also has no account re-check just before publishing, no old-address warning and no stop on a settings mismatch (`--strict`). It also **does not show the list of files that will be published and has no final confirmation.** If there is nothing to ask (command, domain, overwrite), **it publishes as soon as you type the folder name.** If you are new, publish from the **dashboard window**.
 
 ## 10. How it works
 
@@ -318,9 +335,10 @@ You do not have to type any. This table shows what the buttons do behind the sce
 | Preview on my PC | `wrangler dev --config <config file>` |
 | Dry run | `wrangler deploy --dry-run --config <config file>` |
 | Publish | `wrangler deploy --strict --config <config file>` |
-| History | `wrangler deployments list --name <name>` |
-| Take down | `wrangler delete <published name>` |
+| History | `wrangler deployments list --name <name> --config <config file>` |
+| Take down | `wrangler delete <published name> --config <empty config file>` |
 | Remove Wrangler | `npm uninstall -g wrangler` |
+| Test · publish from the black window | `wrangler dev` · `wrangler deploy` (in the chosen project folder) |
 
 ### Full menu (`RUN.bat`, 21 items)
 
@@ -342,9 +360,12 @@ Double-click `고급\RUN.bat`, or press **전체 메뉴 (검은 창)** (full men
 
 > **Important:** the kit's safety checks exist only on **7 (test) and 8 (publish)**. Items 9–18 run Wrangler as is. Check the account and name carefully before using 12 (delete) and 18 (your own command).
 
+- **Item 12** deletes the name written in the config of the project folder you pick.
+- **Item 18** runs in the kit folder. To target one project, add `--cwd`. Example: `deploy --dry-run --cwd my-workers\my-first-page`
+
 ## 12. Workflows
 
-The pictures below are diagrams written in a text format called **Mermaid**. They show as pictures on the GitHub website, and as text (code) in programs that do not support it, such as Notepad. In that case read the table under each picture; the content is the same.
+The pictures below are diagrams written in a text format called **Mermaid**. They show as pictures on the GitHub website, and as text (code) in programs that do not support it, such as Notepad. In that case read the table or text under each picture; the content is the same. To see the pictures, open the [repository page](https://github.com/sodam-ai/CloudFlare-CLI_Wrangler-CLI_One-Click_Kit) in a web browser.
 
 ### 12-1. Diagram ① Start and install
 
@@ -356,10 +377,10 @@ flowchart TD
     B -->|"Yes"| C["Dashboard window"]
     B -->|"No"| D["Arrow-key menu in black window"]
     C --> E{"Node.js 22.19 or newer?"}
-    E -->|"No"| F["Install Node.js"]
+    E -->|"No"| F["Press the Node.js install button"]
     E -->|"Yes"| G{"Is Wrangler there?"}
     F --> G
-    G -->|"No"| H["Install Wrangler"]
+    G -->|"No"| H["Press the Wrangler install button"]
     G -->|"Yes"| I["Check login status"]
     H --> I
 ```
@@ -396,55 +417,88 @@ flowchart TD
 
 ### 12-3. Diagram ③ Checks before publishing
 
-When you press **publish**, the kit checks step by step and stops or asks if something is wrong.
+When you press **publish** in the dashboard window, the kit checks step by step and stops or asks if something is wrong.
 
 ```mermaid
 flowchart TD
-    A["Press publish"] --> B{"Are config and folder safe?"}
+    A["Press publish"] --> B{"Are config and public folder fine?"}
     B -->|"No"| X["Stop and show why"]
     B -->|"Yes"| C["Review file list and domains"]
-    C --> D["Check the account again"]
-    D --> E{"Is there a pre-deploy command?"}
-    E -->|"Yes"| F["Ask consent to run it"]
-    E -->|"No"| G{"Any secret files?"}
-    F --> G
-    G -->|"Yes"| X
-    G -->|"No"| H{"Does the name already exist?"}
-    H -->|"Yes or unknown"| I["Ask before overwriting"]
-    H -->|"No"| J["Run publish"]
-    I -->|"Agreed"| J
-    J --> K["Record the address"]
+    C --> D{"Right account and no secret files?"}
+    D -->|"No"| X
+    D -->|"Yes"| E{"Anything to ask about?"}
+    E -->|"Yes"| F["Ask about commands, overwriting, old address"]
+    E -->|"No"| G["Run publish"]
+    F -->|"Agree"| G
+    F -->|"Cancel"| Y["Nothing is published"]
+    G --> H["Record the address"]
 ```
 
 | Order | Check | If it fails |
 |---|---|---|
-| 1 | One readable config file, no overriding `.env` values, public folder inside the project and fully checked, no pre-deploy command that rebuilds the public folder | Stop |
+| 1 | One readable config file, no overriding `.env` values, public folder inside the project and fully checkable, no pre-deploy command in a project with a public folder | Stop |
 | 2 | List of files to be published and domains to be connected | You must confirm to continue |
 | 3 | Current login account | Stop if it cannot be checked |
-| 4 | Pre-deploy command | Ask for consent |
-| 5 | Secret files | Stop |
-| 6 | Same name (passes if your own record matches the account) | Ask before overwriting |
+| 4 | Login state, chosen account, `account_id` in the config, secret files | Stop |
+| 5 | Pre-deploy command, container build | Ask for consent |
+| 6 | Same name (not asked if your own record matches the account) | Ask before overwriting |
+| 7 | Name or account differs from the one used before | Say the old address stays online, and ask |
+| 8 | Publish | On success the address is recorded |
+
+Pressing **취소** (cancel) in any question box means nothing is published.
 
 ## 13. Problems and fixes
 
 Most problems are solved by **① closing the window and the black windows → ② running `시작하기.bat` again**. If not, restart the PC.
 
+### 13-1. Start and install
+
 | Message · symptom | Fix |
 |---|---|
 | Blue "Windows protected your PC" | **More info → Run anyway** (shown because the publisher has no signature) |
+| `Please EXTRACT the ZIP first` | **Extract All** on the ZIP, then run from the extracted folder |
 | Only the black menu, no window | Check Edge or Chrome. The black menu also works |
-| "Node.js needs a newer version" | **Node.js 설치** button, or the newest LTS from nodejs.org |
+| "Node.js needs a newer version" (`Node.js 를 새 버전으로`) | **Node.js 설치** button, or the newest LTS from nodejs.org |
+| Wrangler is old (`Wrangler 가 오래됐어요`) | **Wrangler 업데이트** button |
+
+### 13-2. Login and account
+
+| Message · symptom | Fix |
+|---|---|
 | Login "could not check" (`확인 못 함`) | Check the internet, then press **다시 확인** (check again) |
 | Browser does not open during login | Copy the `http` address from the black window into the browser |
-| No `workers.dev` address yet | **Cloudflare 화면 열기** → open it once, then publish again |
-| E-mail verification needed | Click the link in the sign-up mail |
-| Secret files would be published | Move the listed files **out of** `public` |
-| More than one config file | Keep only `wrangler.jsonc` |
-| `CLOUDFLARE_` values in `.env` | Delete those lines, or use the full menu |
-| Account differs from the one used to publish | Log in to that account, or choose it |
-| No **take down** button | It appears only for things published from the window. Otherwise use `고급\RUN.bat` 12 |
-| Record file could not be saved | Check that `my-workers\.published.json` is not read-only |
-| Window lost its connection | Close it and run `시작하기.bat` again |
+| Several accounts (`계정이 여러 개예요`) | Choose the account in the **지금 할 일** box |
+| `account_id` differs (`account_id 가 ... 계정과 달라요`) | Delete the `account_id` line in the config, or log in to that account |
+| Account differs from the one used to publish (`올렸던 계정과 달라요`) | Log in to that account, or choose it |
+
+### 13-3. Publishing
+
+| Message · symptom | Fix |
+|---|---|
+| No `workers.dev` address yet (`인터넷 주소(workers.dev)가 아직 없어요`) | **Cloudflare 화면 열기** → open it once, then publish again |
+| E-mail verification needed (`이메일 확인이 필요해요`) | Click the link in the sign-up mail |
+| Secret files (`비밀 파일이 함께 올라갈 수 있어요`; in a dry run `비밀 파일(.env, 키 파일 등)이 있어요`) | Move the listed files **out of** `public` |
+| Could not check every file (`파일을 다 확인하지 못해서 멈췄어요`) | Remove link (shortcut) files from the public folder and reduce the number of files |
+| Folder outside the project (`올릴 폴더가 프로젝트 폴더 밖이에요` · `프로젝트 폴더 밖의 파일을 쓰게`) | Move the files inside the project folder and fix the path in the config |
+| More than one config file (`설정 파일이 두 개 이상`) | Keep only `wrangler.jsonc` |
+| No config file, or unreadable (`설정 파일(wrangler.jsonc)이 없어요` · `읽지 못했어요`) | Look for typos in the config. Compare with a project made by "create new" |
+| `CLOUDFLARE_` values in `.env` (`.env 파일에 CLOUDFLARE_ ... 값`) | Delete those lines |
+| A setup the kit cannot check: redirect (`.wrangler/deploy/config.json`), old `site` setting, a pre-deploy command that builds the public files | It cannot be published with the kit's checks (see below) |
+| **예전 주소가 인터넷에 남아요** (the old address stays online) | To continue press **그래도 올리기**. To close the old site, **cancel → take down**, then publish again. If the account changed, you can take it down only after switching back to the old account |
+| Differs from the settings online (`인터넷에 있는 설정과 달라서`) | Check for settings changed on the Cloudflare website. Full menu 8 may not stop here, so read what the black window asks (your changed settings may be overwritten) |
+| No answer, given up (`응답이 없어서 그만뒀어요`) | Check the internet and press again |
+
+> **Where the on-screen advice is wrong (known problem):** when publishing stops because of `.env` values, a redirect, the `site` setting or a pre-deploy command, the window tells you to use the "전체 메뉴" (full menu), but item 8 (publish) of the full menu stops for the same reason. Remove the cause, or, if you know the settings well, use item 18 (your own command, **no checks**) and name the folder, for example `deploy --cwd my-workers\projectname`.
+
+### 13-4. Take down, removal, other
+
+| Message · symptom | Fix |
+|---|---|
+| No **take down** button | It appears only for things published from the window. Otherwise use `고급\RUN.bat` 12 and pick that project folder |
+| Still online (`아직 인터넷에 올라가 있어요`) | Press `y` in the black window to delete, then **다시 확인** |
+| Not sure the login information was really removed | The window shows only "끝났어요" (done) even if something is left (known problem). Check yourself whether a `.wrangler` folder from [17-3](#17-3-what-is-stored-on-your-pc) remains. `고급\UNINSTALL.bat` tells you when it could not delete everything |
+| Record file could not be saved (`기록 파일(...)을 저장하지 못했어요`) | Check that `my-workers\.published.json` is not read-only |
+| Window lost its connection (`창과의 연결이 끊겼어요`) | Close it and run `시작하기.bat` again |
 | `address already in use` | Press `x` in the other preview window |
 | `EPERM` · permission error | Move the kit folder outside OneDrive |
 
@@ -459,6 +513,14 @@ Most problems are solved by **① closing the window and the black windows → �
 **If I remove the kit, does my published site disappear?** No. It stays at Cloudflare. **Take it down first**, then remove.
 
 **Can I make several projects?** Yes. Each is saved separately inside `my-workers`.
+
+**Does the address change when I publish again after editing?** With the same name (`name`) and account, the content at the same address changes.
+
+**Will I be charged?** The kit is free. Cloudflare has free limits and beyond them its plan applies. See [3-4](#3-4-does-it-cost-money).
+
+**Does it work on Windows 10 or a Mac?** It targets Windows 11. Windows 10 was not checked, and Mac · Linux are not supported.
+
+**Can it be viewed on a phone?** The published address also opens in a phone browser. The kit itself runs only on a Windows PC.
 
 **Does the kit take my information?** The kit has no feature that sends anything to its author. See [section 17](#17-security-and-data-flow).
 
@@ -478,7 +540,7 @@ Most problems are solved by **① closing the window and the black windows → �
 
 1. To stop sharing what you published, **take it down first**.
 2. Press **도구 → Wrangler 제거** (tools → remove Wrangler) in the window (black window: `고급\UNINSTALL.bat`, type `YES`).
-3. Choose there whether saved login information is removed too.
+3. Choose whether saved login information is removed too **before anything is removed** (logging out needs Wrangler).
 
 **What stays:** Node.js (including the portable one the kit downloaded) and its PATH entry, the `my-workers` folder, and what you published to Cloudflare. Delete the kit folder yourself (move `my-workers` first if you need it).
 
@@ -488,9 +550,9 @@ Most problems are solved by **① closing the window and the black windows → �
 
 The kit is a **set of scripts on your PC**. It operates no server or database of its own elsewhere.
 
-### 16-1. Diagram ④ Components
+### 16-1. Diagram ④ Parts of the dashboard window
 
-Which file calls which.
+Which file calls which when you use the dashboard window.
 
 ```mermaid
 flowchart TB
@@ -499,17 +561,15 @@ flowchart TB
         OPEN --> SRV["cf_server.ps1"]
         UI["dashboard.html (Edge or Chrome)"] <--> SRV
         SRV --> CORE["cf_core.ps1"]
-        SRV --> CON["console_task.ps1"]
         CORE --> CFG["read_config.js"]
+        CORE --> DATA[("my-workers")]
+        SRV --> CON["console_task.ps1"]
+        SRV --> INS["install_node.ps1"]
+        CON --> CORE
+        INS --> CORE
         SRV --> WR["Wrangler (Node.js)"]
         CON --> WR
-        CORE --> DATA[("my-workers")]
-        BAT -.->|"if no window"| MENU["start.ps1"]
-        RUN["RUN.bat"] --> CHK["check_deploy.ps1"]
-        CHK --> CORE
-        MENU --> CHK
-        MENU --> WR
-        RUN --> WR
+        SRV -->|"Full menu"| RUN["RUN.bat"]
     end
     subgraph NET["Internet"]
         CF["Cloudflare"]
@@ -517,27 +577,58 @@ flowchart TB
         NODE["nodejs.org"]
     end
     WR --> CF
-    SRV -->|"when installing"| NPM
-    SRV -->|"when installing"| NODE
+    SRV -->|"Install Wrangler"| NPM
+    INS -->|"Get Node.js"| NODE
 ```
 
 | Component | Role |
 |---|---|
 | `open_dashboard.ps1` | Finds a browser and starts the server hidden; falls back to the black menu |
-| `cf_server.ps1` | Local-only server: checks requests, runs safety checks, runs Wrangler |
+| `cf_server.ps1` | Local-only server: checks requests, runs safety checks, runs Wrangler and npm |
 | `dashboard.html` | The screen shown in the window |
 | `cf_core.ps1` | Rules shared by window and black window (names, secret files, records) |
 | `read_config.js` | Reads the config file using Wrangler's own config reader |
 | `console_task.ps1` | Tasks a person must watch (login, preview, delete) |
-| `start.ps1` · `고급\RUN.bat` · `check_deploy.ps1` | Black-window menus and the pre-publish check |
 | `install_node.ps1` | Downloads Node.js from nodejs.org |
 | `my-workers` | Your projects and the publish record |
 
+### 16-2. Diagram ⑤ Parts of the black window
+
+How the arrow-key menu (shown when the window cannot open) and the files in the `고급` folder are connected.
+
+```mermaid
+flowchart TB
+    BAT["Start file (.bat)"] -.->|"if no window"| MENU["start.ps1"]
+    MENU --> RUN["RUN.bat"]
+    MENU --> INST["INSTALL.bat"]
+    MENU --> UNIN["UNINSTALL.bat"]
+    MENU --> CHK["check_deploy.ps1"]
+    RUN --> CHK
+    MENU --> NEW["new_project.ps1"]
+    RUN --> NEW
+    CHK --> CORE["cf_core.ps1"]
+    NEW --> CORE
+    MENU --> CORE
+    MENU --> WR["Wrangler"]
+    RUN --> WR
+    INST -->|"Install"| TOOLS["winget · npm"]
+    UNIN -->|"Remove"| TOOLS
+```
+
+| Component | Role |
+|---|---|
+| `start.ps1` | The arrow-key menu |
+| `고급\RUN.bat` | The full 21-item menu |
+| `고급\INSTALL.bat` · `고급\UNINSTALL.bat` | Install and remove, using winget · npm |
+| `check_deploy.ps1` | Check before testing or publishing from the black window |
+| `new_project.ps1` | Copies a template into a new project |
+| `cf_core.ps1` | Rules shared with the window |
+
 ## 17. Security and data flow
 
-### 17-1. Diagram ⑤ Where data goes when you publish
+### 17-1. Diagram ⑥ Where data goes when you publish
 
-Who receives what after you press the button.
+Who receives what when you publish from the dashboard window.
 
 ```mermaid
 sequenceDiagram
@@ -547,26 +638,31 @@ sequenceDiagram
     participant R as Wrangler
     participant C as Cloudflare
     U->>W: Press publish
-    W->>S: Check request (with token)
-    S->>S: Check config and folder
+    W->>S: Ask about the project (with token)
     S-->>W: List of files to publish
     U->>W: Confirm the list
-    W->>S: Account check and publish request
+    W->>S: Ask to check the account
     S->>R: Check account
     R->>C: Ask about login
     C-->>R: Account
-    S->>S: Check for secret files
+    S-->>W: Account result
+    W->>S: Publish request
+    S->>S: Check secret files and more
     S->>R: Check the name (when needed)
     R->>C: Look up the name
     C-->>R: Exists or not
+    S-->>W: Question, if consent is needed
+    U->>W: Agree
+    W->>S: Publish request again
     S->>R: Run publish
     R->>C: Send files
     C-->>R: Address and result
     R-->>S: Result file
+    S->>S: Record the address
     S-->>W: Show the address
 ```
 
-In words: ① the window asks for a check, and the server inspects the config and folder and returns the file list. ② After you confirm, the server checks the account through Wrangler. ③ It checks for secret files and, when needed, whether the name exists. ④ Finally Wrangler sends the files to Cloudflare and gets the address back. **Wrangler is what sends to Cloudflare**; there is no server of the kit's author in between.
+In words: ① the window asks about the project, and the server reads the config and folder and returns the file list. ② After you confirm, the current login account is checked again. ③ On the publish request the server checks for secret files and the like and, when needed, looks up whether the name exists. ④ Anything needing consent is asked in the window first, then requested again. ⑤ Wrangler sends the files to Cloudflare, and the server records the address it gets back. **Wrangler is what sends to Cloudflare**; there is no server of the kit's author in between.
 
 ### 17-2. What is exchanged with the internet
 
@@ -584,7 +680,7 @@ In words: ① the window asks for a check, and the server inspects the config an
 | Projects | `my-workers\` in the kit | Excluded by `.gitignore` |
 | Publish record | `my-workers\.published.json` | Name, address, time, account ID |
 | Record backups | `.published.json.bak`, `.broken` | Used if the record gets damaged |
-| Cloudflare login | Wrangler's `.wrangler` folder (inside your account folder) | Wrangler's default is an **unencrypted file**. Never give it to anyone |
+| Cloudflare login | Wrangler's `.wrangler` folder, in one of `%USERPROFILE%`, `%APPDATA%`, `%LOCALAPPDATA%`, `%APPDATA%\xdg.config` | Wrangler's default is an **unencrypted file**. Never give it to anyone |
 | Temporary work files | `%TEMP%\sodam-cf-kit-...` | Deleted when the window closes |
 | Error log | `%TEMP%\sodam-cf-kit-error.txt` | Only when an error happens |
 
@@ -593,7 +689,7 @@ In words: ① the window asks for a check, and the server inspects the config an
 - The server opens only on `127.0.0.1`, so **other computers cannot connect**.
 - Every request is checked for a **one-time token** and the address (Host).
 - The checked config file is the one used for publishing.
-- Deleting requires **a person to press `y`** in the black window.
+- **Take down** in the window requires typing the name, and **a person must answer once more in the black window**. There, **pressing Enter alone means "yes"**.
 
 **What the kit cannot stop:** passwords written inside code, direct runs from `고급\RUN.bat` 9–18, and malicious code in a project someone gave you. **Run only projects you trust.** This kit has not been audited by an outside security expert.
 
@@ -647,12 +743,13 @@ This section is for **developers**. Skip it if you only use the kit.
 node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs
 ```
 
-**Expected result:** `fail` is `0` in the final summary. The tests use a **fake Wrangler and npm** and never touch a real account.
+**Expected result:** the final summary shows `tests 81`, `fail 0`. The tests use a **fake Wrangler and npm** and never touch a real account.
+The repository has no `package.json`, lint configuration or type-check configuration.
 `node --test tests/` (pointing at the folder) fails on some Node versions, so list the files. The tests leave `%TEMP%\cfkit-test-...` folders behind.
 
 ### Build
 
-**There is no build step.** The scripts run as they are. Keep `.bat` files in CP949 (the two start files are plain-English UTF-8) with CRLF, and `.ps1` files in UTF-8 with BOM, or Korean text breaks.
+**There is no build step.** The scripts run as they are. Keep `.bat` files in CP949 (only `시작하기.bat` is plain-English UTF-8) with CRLF, and `.ps1` files in UTF-8 with BOM, or Korean text breaks.
 
 ### Release
 
@@ -674,6 +771,7 @@ Written from the Git history. Click to expand.
 - A lookup that Wrangler never answers is given up after 90 seconds
 - The practice run also says why publishing would currently be refused
 - The removal screen says that published sites stay online
+- The unpublished `.assetsignore` file is no longer listed as a public file
 
 </details>
 
@@ -754,6 +852,8 @@ The license includes a patent grant (section 3) and **no** trademark permission 
 
 **Results made from the templates:** projects you create from the templates in `lib\templates` carry none of the above conditions (shipping the license, notices and so on). This is the extra permission in [TEMPLATE-PERMISSION.txt](./TEMPLATE-PERMISSION.txt).
 
+**An easy mix-up:** this kit uses an **open-source license** that allows commercial use. That is different from a "non-commercial use only" license, and from having no license at all (all rights stay with the author).
+
 ### 21-2. Third-party programs
 
 The kit **does not bundle or redistribute** the programs below. When you press a button or run an installer, they are downloaded directly from their official sources to your PC.
@@ -786,6 +886,10 @@ The window uses fonts already on your PC and ships no fonts, icons or external i
 ### 21-5. Responsibility for what you publish
 
 Whoever publishes a page or program is responsible for **copyright, likeness rights, personal data, advertising disclosures and unlawful content**. If you build a service that collects visitors' personal data, you must follow data protection laws (**expert review needed**).
+
+- Korean law texts: [Copyright Act](https://www.law.go.kr/법령/저작권법) · [Personal Information Protection Act](https://www.law.go.kr/법령/개인정보보호법)
+- When checked on 2027-01-01, amendments to the Personal Information Protection Act were scheduled to take effect on 2027-03-09 and 2027-07-01.
+- If your visitors are in other countries, their laws may also apply (**expert review needed**).
 
 ### 21-6. No warranty
 
