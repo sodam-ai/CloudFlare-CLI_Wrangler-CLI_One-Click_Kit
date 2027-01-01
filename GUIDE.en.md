@@ -130,8 +130,8 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 - Secret files such as `.env` in the public folder block the deploy.
 - If the name already exists, you are asked before it is overwritten.
 - **연습** checks without publishing.
-- **(after v1.1.0)** If the config connects a domain, you see it and must agree.
-- **(after v1.1.0)** A public folder outside the project is not published. Preview also asks first when it would touch real data or outside code.
+- **(after v1.1.0)** If the config connects an address (`route`, `routes`), you see it and must agree.
+- **(after v1.1.0)** A public folder outside the project is not published. Preview also asks first when it would touch your real account, data or outside code. A public folder containing a link (shortcut) file is not published.
 - The secret-file check looks at **file names** in the **public folder** only. It cannot find a password written inside code.
 - A new account needs a **workers.dev address** once; the window offers a button to open that screen.
 - Deploying from the black window (keyboard menu 6, `RUN.bat` 8) also asks when the name already exists.
