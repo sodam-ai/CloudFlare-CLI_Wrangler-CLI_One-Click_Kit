@@ -20,5 +20,9 @@
 ## 시험
 `node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs` (가짜 wrangler · npm 사용, 실제 계정에 접속하지 않음)
 
+## 실제 환경에서 확인한 것 (2027-01-01)
+- 실제 계정에 올리기 → 주소 열림 → 배포 기록 → 삭제.
+- 한글 · 띄어쓰기가 든 폴더에서 `wrangler dev` (예제 두 종류).
+
 ## 아직 확인하지 않은 것
-실제 계정 로그인 · 배포, Node.js 가 없는 PC 의 설치, 한글 경로에서의 `wrangler dev`.
+창의 로그인 버튼으로 하는 실제 로그인, Node.js 가 없는 PC 의 설치, 실제 제거.
