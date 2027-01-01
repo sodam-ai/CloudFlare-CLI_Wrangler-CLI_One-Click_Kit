@@ -5,7 +5,7 @@ Even when an English screen appears, you can look up its meaning here.
 
 > This guide covers **install / run / use / how it works / quick start / prerequisites /
 > download / troubleshooting / workflow / file & doc locations / commands / license**.
-> Pictures and fuller explanations are in [README.en.md](./README.en.md). This guide describes release `v1.2.0`.
+> Pictures and fuller explanations are in [README.en.md](./README.en.md). This guide describes release `v1.2.1`.
 
 ---
 
@@ -90,7 +90,7 @@ This causes double-click to do nothing, or a blue warning popup. Unlock it **onc
 
 The easiest way is to **double-click `시작하기.bat`** ("Start here"). A window opens and, if something is missing, shows an **install button**. Click it and wait.
 
-If you prefer the black window, double-click `고급\INSTALL.bat`. When four steps finish with **"ALL DONE"**, the dashboard window opens.
+If you prefer the black window, double-click `고급\INSTALL.bat`. When four steps finish with **"ALL DONE"**, the dashboard window opens. If Node.js was installed through winget, close the black window and run it once more so that it goes on to install Wrangler.
 
 - The Node.js button installs **for your account only**, without an administrator prompt (official nodejs.org file, checksum verified).
 - If Node.js is missing, `고급\INSTALL.bat` tries **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use the button in the window.
@@ -136,6 +136,7 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 - The secret-file check looks at **file names** in the **public folder** only. It cannot find a password written inside code.
 - A new account needs a **workers.dev address** once; the window offers a button to open that screen.
 - Deploying from the black window (keyboard menu 6, `고급\RUN.bat` 8) also asks when the name already exists.
+- **Caution:** deploying from the black window **does not show the list of files that become public and has no final confirmation.** If there is nothing to ask, it publishes as soon as you type the folder name. If you are new, deploy from the dashboard window.
 
 ### Taking it down
 1. Press **인터넷에서 내리기** on the project.
@@ -145,6 +146,8 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 5. Close the black window and press **지워졌는지 확인** (check it is gone). The address stops working. **This cannot be undone.** Your local files stay.
 
 The button works only for things deployed **from this window**, while logged in to **the same account**. Delete anything else from the full menu (`고급\RUN.bat` 12).
+
+**Take it down before you delete the project folder.** Deleting only the folder leaves the site online. If you then create the same name again, it shows **전에 같은 이름으로 올린 주소** (published before under this name), and taking it down there **deletes that earlier site.**
 
 ---
 
@@ -206,7 +209,7 @@ The button works only for things deployed **from this window**, while logged in 
 1. `시작하기.bat` runs `lib\open_dashboard.ps1`, which starts a small server reachable **only from your own PC** (127.0.0.1) and opens the window.
 2. Buttons run the **real Wrangler commands** for you.
 3. Your projects live in **`my-workers`**. Published addresses are noted in `my-workers\.published.json`.
-4. Wrangler stores your login **on your computer** (`.wrangler` folder). Commands run through the kit turn Wrangler's usage statistics off.
+4. Wrangler stores your login **on your computer** (`.wrangler` folder). Commands run through the kit turn Wrangler's usage statistics off (the install and removal `.bat` files do not).
 
 ---
 
@@ -216,7 +219,7 @@ The button works only for things deployed **from this window**, while logged in 
 
 | Name | What |
 |---|---|
-| `시작하기.bat` | Same (Korean name) |
+| `시작하기.bat` | Opens the dashboard ("Start here") |
 | `고급\INSTALL.bat` | Install (Node.js auto-included) |
 | `고급\RUN.bat` | Full 21-item menu (EN+KR) |
 | `고급\UNINSTALL.bat` | Safe removal |
@@ -251,16 +254,18 @@ The button works only for things deployed **from this window**, while logged in 
 | 기록 | `wrangler deployments list` |
 | 인터넷에서 내리기 | `wrangler delete <deployed name>` |
 
-Black window only: `wrangler rollback` (RUN 10), `wrangler tail` (RUN 11), type your own command (RUN 18).
+Deploying from the black window runs `wrangler deploy` (no `--strict`). Black window only: `wrangler rollback` (RUN 10), `wrangler tail` (RUN 11), type your own command (RUN 18).
 
 ---
 
 ## 9. Troubleshooting
 
-Most issues are solved by **① close the black window and reopen → ② run `고급\INSTALL.bat` again → ③ restart the PC**.
+Most issues are solved by **① close the window and the black windows → ② run `시작하기.bat` again → ③ restart the PC**.
 
 | Symptom / message | Meaning / fix |
 |---|---|
+| `Please EXTRACT the ZIP first` | **Extract All** on the ZIP, then run from the extracted folder |
+| Stopped because of `CLOUDFLARE_` values in `.env` | Delete those lines from the `.env` in the project folder |
 | The window does not open | Check Edge/Chrome. The keyboard menu works too |
 | Node.js missing or too old | **Node.js 설치** button, or the newest LTS from nodejs.org |
 | Not logged in / cannot check | Check the internet, then log in or check again |
@@ -285,7 +290,7 @@ Most issues are solved by **① close the black window and reopen → ② run `�
 
 1. In the dashboard press **도구 → Wrangler 제거**. (Black window: `고급\UNINSTALL.bat`, type `YES`.)
 2. You choose whether saved login data is removed too.
-3. If removal fails, it says so.
+3. If Wrangler cannot be removed, it says so. But **if some login data is left, the window still shows only "끝났어요" (done)**, so check yourself whether a `.wrangler` folder remains (locations: README.en.md 17-3).
 4. **Node.js and your projects (`my-workers`) are kept.** No worries.
 
 > Removing keeps your projects and Node.js. It only cleanly removes the Wrangler program.
@@ -334,7 +339,7 @@ Most issues are solved by **① close the black window and reopen → ② run `�
 
 ### 12-6. Disclaimer (no warranty)
 - This kit is provided **"AS IS"** with **no warranty of any kind**.
-- The author is **not liable** for data loss, charges, or service interruptions. (Apache-2.0 §7–8)
+- To the extent the law allows, the author is **not liable** for data loss, charges, or service interruptions. (Apache-2.0 §7–8)
 - Always back up before important work, and check Cloudflare's pricing and terms yourself.
 
 ---
