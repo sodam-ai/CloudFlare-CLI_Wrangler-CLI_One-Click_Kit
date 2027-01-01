@@ -139,10 +139,82 @@ test('UNINSTALL.bat: a failed removal is reported and login data is kept', { tim
   const data = path.join(box.home, '.wrangler');
   fs.mkdirSync(data);
   box.setMode({ npm: 'fail' });
-  const bad = await bat(box, 'UNINSTALL.bat', [['to remove', 'YES'], ['Press ENTER to close', '']]);
+  const bad = await bat(box, 'UNINSTALL.bat', [['to remove', 'YES'], ['Type YES', ''], ['Press ENTER to close', '']]);
   assert.equal(bad.code, 3);
   assert.match(bad.out, /Wrangler was NOT removed/);
   assert.ok(fs.existsSync(data));
+});
+
+test('UNINSTALL.bat: logs out before removing, and reports login data it could not delete', { timeout: 120000 }, async () => {
+  const box = makeSandbox();
+  const data = path.join(box.home, '.wrangler');
+  fs.mkdirSync(data);
+  // A process whose current folder is the data folder keeps Windows from deleting it.
+  const holder = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { cwd: data, stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 500));
+  try {
+    const r = await bat(box, 'UNINSTALL.bat', [['to remove', 'YES'], ['Type YES', 'YES'], ['Press ENTER to close', '']]);
+    const calls = box.calls();
+    assert.ok(calls.indexOf('logout') >= 0 && calls.indexOf('logout') < calls.indexOf('npm uninstall'), calls);
+    assert.match(r.out, /could not be deleted/);
+    assert.doesNotMatch(r.out, /Saved login data has been removed/);
+  } finally {
+    const done = new Promise((r) => holder.once('close', r));
+    holder.kill();
+    await done;
+  }
+});
+
+// Folder names that cmd or PowerShell would otherwise read as something else.
+function moveKit(box, name) {
+  const dest = path.join(box.root, name, 'kit');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.renameSync(box.kit, dest);
+  box.kit = dest;
+}
+
+test('RUN.bat and INSTALL.bat keep "!" and "&" in the kit path', { timeout: 180000 }, async () => {
+  const marked = makeSandbox();
+  moveKit(marked, '!mine');
+  await bat(marked, 'RUN.bat', [[MENU, '0']]);
+  assert.ok(fs.existsSync(workers(marked)));
+  assert.ok(!fs.existsSync(path.join(marked.root, 'mine')), 'no folder with the "!" stripped');
+
+  const amp = makeSandbox();
+  moveKit(amp, 'a & echo INJECTED_BY_FOLDER_NAME');
+  fs.writeFileSync(path.join(amp.kit, 'lib/open_dashboard.ps1'), 'exit 0\n');
+  const r = await bat(amp, 'INSTALL.bat', []);
+  assert.equal(r.code, 0);
+  assert.doesNotMatch(r.out, /^INJECTED_BY_FOLDER_NAME/m);
+});
+
+test('RUN.bat: does not deploy when the safety check cannot run', { timeout: 180000 }, async () => {
+  const box = makeSandbox();
+  await bat(box, 'RUN.bat', [[MENU, '6'], ['/ Web page', '2\r\nmy-page'], [BACK, ''], [MENU, '0']]);
+  fs.rmSync(path.join(box.kit, 'lib/check_deploy.ps1'));
+  await bat(box, 'RUN.bat', [[MENU, '8'], ['Project folder name', 'my-page'], [BACK, ''], [MENU, '0']]);
+  assert.doesNotMatch(box.calls(), /^deploy/m);
+});
+
+test('the start file alone (ZIP not extracted) says so and fails', { timeout: 60000 }, async () => {
+  const box = makeSandbox();
+  const alone = path.join(box.root, 'alone');
+  fs.mkdirSync(alone);
+  fs.copyFileSync(new URL('../시작하기.bat', import.meta.url), path.join(alone, '시작하기.bat'));
+  box.kit = alone;
+  const r = await drive(box, process.env.ComSpec, ['/d', '/c', '.\\시작하기.bat'], [['EXTRACT', '']]);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Extract All/);
+});
+
+test('text menu (lib/start.ps1): works in a folder with [ ] in its name', { timeout: 120000 }, () => {
+  const box = makeSandbox();
+  moveKit(box, 'kit [1]');
+  fs.mkdirSync(workers(box, 'seen-me'), { recursive: true });
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(box.kit, 'lib/start.ps1')],
+    { cwd: box.kit, env: sandboxEnv(box), input: ['5', 'seen-me', 'n', '', '0'].join('\r\n') + '\r\n', timeout: 60000 });
+  assert.match(r.stdout.toString('utf8'), /- seen-me/);
+  assert.equal(r.stderr.toString('utf8').trim(), '');
 });
 
 test('text menu (lib/start.ps1): new project, and a failed deploy says so', { timeout: 180000 }, () => {

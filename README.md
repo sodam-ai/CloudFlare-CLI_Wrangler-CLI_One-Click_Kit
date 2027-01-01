@@ -664,6 +664,20 @@ node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs
 Git 기록을 바탕으로 정리했습니다. 눌러서 펼치세요.
 
 <details>
+<summary><strong>v1.2.1 — 2027-01-01</strong></summary>
+
+- 이름이나 계정을 바꿔 다시 올릴 때, 예전 사이트가 인터넷에 남는다고 먼저 알림
+- 올린 프로젝트 폴더를 지우고 같은 이름으로 다시 만들면, 덮어쓰기 전에 묻게 함
+- 폴더 이름에 `!` `&` `[ ]` 가 있어도 검은 창 메뉴와 "전체 메뉴"가 정상 동작
+- 압축을 풀지 않고 실행하면 안내를 보여줌. 배포 전 확인 파일이 없으면 올리지 않음
+- 제거할 때 로그아웃을 먼저 하고, 로그인 파일을 못 지우면 그대로 알림
+- Wrangler 가 대답하지 않는 조회는 90초 뒤 그만둠
+- "연습" 결과에 지금은 올릴 수 없는 이유를 함께 표시
+- 제거 화면에 "올린 사이트는 계속 열려 있음" 안내 추가
+
+</details>
+
+<details>
 <summary><strong>v1.2.0 — 2027-01-01</strong></summary>
 
 - 맨 위 폴더의 실행 파일을 `시작하기.bat` 하나로 정리. `INSTALL.bat`·`RUN.bat`·`UNINSTALL.bat` 은 `고급` 폴더로 옮기고 `START.bat` 은 삭제

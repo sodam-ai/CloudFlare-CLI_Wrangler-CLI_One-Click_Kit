@@ -162,6 +162,8 @@
     legacy: '옛 방식(site) 설정은 올릴 파일을 확인할 수 없어요. "전체 메뉴"를 써 주세요.',
     buildassets: '배포 전 명령이 공개 파일을 만드는 프로젝트라 미리 확인할 수 없어요. "전체 메뉴"를 써 주세요.',
     noassets: '설정에 적힌 올릴 폴더가 없어요.',
+    secrets: '올릴 폴더에 비밀 파일(.env, 키 파일 등)이 있어요. 폴더 밖으로 옮겨 주세요.',
+    record: '예전 배포 기록을 고치지 못해 만들지 않았어요. 잠시 뒤 다시 해 주세요.',
     outsidecontainer: '컨테이너를 만들 때 프로젝트 폴더 밖의 파일을 쓰게 되어 있어 멈췄어요. Dockerfile 과 빌드에 쓸 파일을 프로젝트 폴더 안에 두세요.',
     outsideassets: '설정의 올릴 폴더가 프로젝트 폴더 밖이에요. 내 PC의 다른 파일이 공개될 수 있어서 멈췄어요. 올릴 파일을 프로젝트 폴더 안에 두고 설정(assets.directory)을 고쳐 주세요.',
     domain: '도메인 설정이 바뀌었어요. "인터넷에 올리기"를 다시 눌러 주세요.',
@@ -184,6 +186,7 @@
     neverdeployed: '인터넷에 올라가 있지 않아요. 올리고 나면 여기에 기록이 보여요.',
     dataleft: '일부 로그인 정보 폴더를 지우지 못했어요.',
     record: '다만 이 PC의 기록 파일(my-workers/.published.json)을 저장하지 못했어요. 읽기 전용이거나 다른 프로그램이 잡고 있는지 확인해 주세요.',
+    timeout: '응답이 없어서 그만뒀어요. 인터넷 연결을 확인하고 다시 해 주세요.',
     other: '실패했어요. "자세한 기록 보기"를 확인해 주세요.'
   };
   var TITLES = {
@@ -263,13 +266,22 @@
         return r;
       }
       if (r.err === 'check') { checkThenDeploy(body, r); return r; }
+      if (r.err === 'moved') {
+        var gone = r.otherAccount ? '그때와 다른 계정에 올리게 돼요.' : '그때와 이름이 달라서 새 주소가 생겨요.';
+        ask('예전 주소가 인터넷에 남아요', [
+          el('p', '이 프로젝트는 전에 "' + r.oldName + '" 로 올렸어요. ' + gone),
+          el('p', r.oldUrl),
+          el('p', '계속하면 예전 사이트는 계속 열려 있고, 이 화면에서는 더 이상 내릴 수 없어요. 예전 것을 닫으려면 취소하고 "인터넷에서 내리기"를 먼저 하세요.', 'warn')
+        ], '그래도 올리기').then(function (yes) { if (yes) { body.allowMove = true; run(body, next); } });
+        return r;
+      }
       fail(r);
       return r;
     });
   }
 
   function checkThenDeploy(body, r) {
-    if (!r.state) { run({ act: 'exists', project: body.project }, function (res) { run(body); }); return; }
+    if (!r.state) { run({ act: 'exists', project: body.project }, function () { run(body); }); return; }
     var msg = r.state === 'taken'
       ? '내 계정에 "' + r.name + '" 이름이 이미 있어요. 계속하면 그 내용을 덮어씁니다.'
       : '"' + r.name + '" 이름이 이미 있는지 확인하지 못했어요. 있다면 덮어씁니다.';
@@ -304,11 +316,13 @@
       var msg = res.ok ? '끝났어요.' : (REASONS[res.reason] || REASONS.other);
       if (r.act === 'deploy' && res.ok) msg = res.url ? '올렸어요! 주소: ' + res.url : '올렸어요. 주소는 Cloudflare 사이트에서 확인해 주세요.';
       if (r.act === 'preview' && res.ok) msg = '연습 결과 문제가 없어요. 아직 인터넷에 올라가지 않았습니다.';
+      var held = (r.act === 'preview' && res.ok && res.warn);
+      if (held) msg = '연습은 됐지만, 지금 상태로는 인터넷에 올릴 수 없어요. ' + (ERRORS[res.warn] || '');
       if (r.act === 'exists') msg = res.ok ? '확인했어요.' : (REASONS[res.reason] || REASONS.other);
       if (r.act === 'gone' && res.ok) msg = '인터넷에서 내렸어요. 내 PC의 파일은 그대로 남아 있어요.';
       if (byUser && !res.ok) msg = r.act === 'deploy' ? '중지했어요. 올라갔는지는 "기록"에서 확인해 주세요.' : '중지했어요.';
       if (res.ok && res.reason === 'record') msg += ' ' + REASONS.record;
-      showJob(TITLES[r.act] || '작업', msg, res.ok ? (res.reason === 'record' ? 'warn' : 'ok') : byUser ? 'warn' : 'bad');
+      showJob(TITLES[r.act] || '작업', msg, res.ok ? (res.reason === 'record' || held ? 'warn' : 'ok') : byUser ? 'warn' : 'bad');
       if (r.act === 'gone' && !res.ok) $('jobButtons').appendChild(btn('다시 확인', function () { $('jobCard').classList.add('hidden'); checkAccount(function () { run({ act: 'gone', project: r.project }); }); }, 'primary'));
       if (r.act === 'deploy' && res.ok && res.url) $('jobButtons').appendChild(btn('내 사이트 열기', function () { api('/api/open', { kind: 'site', project: r.project }); }, 'primary'));
       if (res.reason === 'subdomain' || res.reason === 'email') $('jobButtons').appendChild(btn('Cloudflare 화면 열기', function () { api('/api/open', { kind: 'workers' }); }, 'primary'));
@@ -420,7 +434,7 @@
     state.projects.forEach(function (p) {
       var d = el('div', undefined, 'project');
       d.appendChild(el('div', p.name, 'title'));
-      if (p.url) d.appendChild(el('div', '올린 주소: ' + p.url + ' (' + p.when + ')', 'url sub'));
+      if (p.url) d.appendChild(el('div', (p.old ? '전에 같은 이름으로 올린 주소: ' : '올린 주소: ') + p.url + ' (' + p.when + ')', 'url sub'));
       var row = el('div', undefined, 'row');
       var dev = btn('내 PC에서 보기', function () { startDev({ task: 'dev', project: p.name }); });
       var pre = btn('연습', function () { run({ act: 'preview', project: p.name }); });
@@ -524,7 +538,7 @@
     var label = el('label', undefined, 'check');
     label.appendChild(box);
     label.appendChild(el('span', '저장된 로그인 정보도 지우기'));
-    ask('Wrangler 를 제거할까요?', [el('p', 'Node.js 와 내 프로젝트(my-workers)는 남습니다.'), label], '제거').then(function (y) {
+    ask('Wrangler 를 제거할까요?', [el('p', 'Node.js 와 내 프로젝트(my-workers)는 남습니다.'), el('p', '인터넷에 올린 사이트는 계속 열려 있어요. 닫으려면 먼저 "인터넷에서 내리기"를 하세요.', 'warn'), label], '제거').then(function (y) {
       if (y) run({ act: 'remove-wrangler', confirm: true, data: box.checked });
     });
   });

@@ -55,8 +55,19 @@ function Get-FailReason([string]$text) {
     return 'other'
 }
 
+# 읽기만 하는 조회가 대답이 없으면 끊습니다. 올리기·설치·제거는 끊지 않습니다.
+function Stop-SlowQuery {
+    $r = $script:run
+    if (-not $r -or $r.done -or -not (Test-Running)) { return }
+    if (@('whoami', 'exists', 'gone', 'history') -cnotcontains $r.act) { return }
+    $limit = 90
+    if ($env:KIT_QUERY_SECONDS) { $limit = [int]$env:KIT_QUERY_SECONDS }
+    if (((Get-Date) - $r.started).TotalSeconds -gt $limit) { $r.timedOut = $true; Stop-Tree $script:child }
+}
+
 # 작업이 끝나면 한 번만 결과를 판정합니다. 종료 코드만 믿지 않고 실제 결과를 확인합니다.
 function Complete-Run {
+    Stop-SlowQuery
     if (-not $script:run -or $script:run.done -or (Test-Running)) { return }
     $r = $script:run
     $r.done = $true
@@ -164,6 +175,8 @@ function Complete-Run {
             if ($rc -ne 0 -and $r.act -eq 'history' -and $text -match '\[code: 10007\]') { $res.reason = 'neverdeployed' }
         }
     }
+    if ($r.timedOut) { $res.ok = $false; $res.reason = 'timeout' }
+    if ($r.warn -and $res.ok) { $res.warn = $r.warn }
     } catch {
         $res.ok = $false; $res.reason = 'other'
         try { Add-Content -LiteralPath (Join-Path $env:TEMP 'sodam-cf-kit-error.txt') -Value ((Get-Date).ToString('s') + ' ' + $_.Exception.Message + ' @ ' + $_.InvocationInfo.PositionMessage) } catch {}
@@ -226,7 +239,7 @@ function Start-Run([string]$act, [string[]]$lines, [string]$dir, [hashtable]$met
     $acct = $script:account
     if ($meta -and $meta.account) { $acct = $meta.account }
     if ($acct) { $psi.EnvironmentVariables['CLOUDFLARE_ACCOUNT_ID'] = $acct }
-    $script:run = @{ act = $act; id = $script:seq; log = $log; out = $out; done = $false; result = $null }
+    $script:run = @{ act = $act; id = $script:seq; log = $log; out = $out; done = $false; result = $null; started = (Get-Date) }
     if ($meta) { foreach ($k in $meta.Keys) { $script:run[$k] = $meta[$k] } }
     $script:child = [Diagnostics.Process]::Start($psi)
     # 입력을 닫아 두면 질문이 나와도 멈추지 않습니다.
@@ -263,7 +276,7 @@ function Get-State {
         $rec = $records[$p.name]
         $url = ''; $when = ''; $worker = ''
         if ($rec) { $url = [string]$rec.url; $when = [string]$rec.when; $worker = [string]$rec.name }
-        $projects += @{ name = $p.name; type = $p.type; url = $url; when = $when; published = [bool]$rec; worker = $worker }
+        $projects += @{ name = $p.name; type = $p.type; url = $url; when = $when; published = [bool]$rec; worker = $worker; old = [bool]($rec -and $rec.stale) }
     }
     $auth = $script:auth
     if (-not $auth) { $auth = @{ known = $false; loggedIn = $false; email = ''; accounts = @() } }
@@ -356,6 +369,8 @@ function Handle-Run($ctx, $body) {
             if ($gate.block -ceq 'secrets') { Send-Json $ctx @{ err = 'secrets'; files = @($f.secrets) } 409; return }
             if ($gate.block) { Send-Err $ctx $gate.block; return }
             if ($gate.run -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build); risks = @($f.risks) } 409; return }
+            # 연습은 돼도 올리기는 거절될 상태라면 결과에 함께 알립니다.
+            if ($act -ceq 'preview') { $meta.warn = (Get-KitGate $f 'deploy').block }
             if ($act -ceq 'preview') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deploy --dry-run' + $conf)) $f.dir $meta; break }
             # 화면 없이 올리면 Wrangler 가 묻지 않고 도메인을 가져오므로, 여기서 먼저 동의를 받습니다.
             if ($gate.domains -and -not (($body.allowDomain -is [bool]) -and $body.allowDomain)) { Send-Json $ctx @{ err = 'domain'; domains = @($f.domains) } 409; return }
@@ -363,9 +378,15 @@ function Handle-Run($ctx, $body) {
             # '내가 올린 것'은 방금 확인한 계정과 기록의 계정이 같을 때만 인정합니다.
             $id = Get-KitAccountId
             $fresh = ($script:authAt -and ((Get-Date) - $script:authAt).TotalSeconds -lt 120)
-            $own = ($fresh -and $id -and $rec -and [string]$rec.name -ceq $f.name -and [string]$rec.account -ceq $id)
+            $own = ($fresh -and $id -and $rec -and -not $rec.stale -and [string]$rec.name -ceq $f.name -and [string]$rec.account -ceq $id)
             if (-not $own -and $script:checked[$f.name] -cne 'free' -and -not (($body.overwrite -is [bool]) -and $body.overwrite)) {
                 Send-Json $ctx @{ err = 'check'; state = [string]$script:checked[$f.name]; name = $f.name } 409; return
+            }
+            # 전에 올린 이름이나 계정과 다르면 예전 주소는 인터넷에 남고, 기록은 새 것으로 바뀝니다.
+            $otherName = ($rec -and $rec.name -and [string]$rec.name -cne $f.name)
+            $otherAccount = ($rec -and $rec.account -and $id -and [string]$rec.account -cne $id)
+            if (($otherName -or $otherAccount) -and -not (($body.allowMove -is [bool]) -and $body.allowMove)) {
+                Send-Json $ctx @{ err = 'moved'; oldName = [string]$rec.name; oldUrl = [string]$rec.url; otherAccount = [bool]$otherAccount } 409; return
             }
             $ok = Start-Run $act @(New-Line $node.path $wr.js ('deploy --strict' + $conf)) $f.dir $meta
         }
@@ -416,7 +437,8 @@ function Handle-Api($ctx, [string]$path, $req) {
             $env:Path = Get-KitFreshPath
             $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
             if ($task -ceq 'full') {
-                Start-Process -FilePath (Join-Path $kit '고급\RUN.bat') -WorkingDirectory $kit
+                # Start-Process 는 작업 폴더의 [ ] 를 와일드카드로 읽으므로 그대로 읽게 바꿉니다.
+                Start-Process -FilePath (Join-Path $kit '고급\RUN.bat') -WorkingDirectory ([Management.Automation.WildcardPattern]::Escape($kit))
                 Send-Json $ctx @{ ok = $true }; return
             }
             if (@('login', 'dev', 'delete') -cnotcontains $task) { Send-Err $ctx 'task' 400; return }
@@ -483,6 +505,7 @@ function Handle-Api($ctx, [string]$path, $req) {
 # 작업 중에는 끝나지 않습니다. 창을 닫아도 작업은 마저 합니다.
 function Test-Exit {
     if (Test-Path -LiteralPath (Join-Path $WorkDir 'abort')) { return $true }
+    Stop-SlowQuery
     if (Test-Running) { return $false }
     Complete-Run
     if ($script:quit) { return $true }

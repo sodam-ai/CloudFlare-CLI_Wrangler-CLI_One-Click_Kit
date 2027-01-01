@@ -1,5 +1,8 @@
 @echo off
 chcp 949 >nul
+REM  폴더 이름의 ! 가 사라지지 않게, 경로는 지연 확장을 켜기 전에 담고 !SCRIPT_DIR! 로만 꺼냅니다.
+setlocal DisableDelayedExpansion
+for %%I in ("%~dp0..") do set "SCRIPT_DIR=%%~fI"
 setlocal EnableDelayedExpansion
 set "NoDefaultCurrentDirectoryInExePath=1"
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -12,8 +15,7 @@ REM   Edit Korean via PowerShell CP949, NOT plain tools.
 REM ==================================================
 
 REM  이 파일은 "고급" 폴더에 있습니다. lib 과 my-workers 는 한 칸 위(키트 폴더)에 있습니다.
-for %%I in ("%~dp0..") do set "SCRIPT_DIR=%%~fI"
-cd /d "%SCRIPT_DIR%"
+cd /d "!SCRIPT_DIR!"
 
 cls
 echo.
@@ -23,7 +25,7 @@ echo    This sets up the Cloudflare Wrangler tool.
 echo    Cloudflare Wrangler 도구를 설치합니다.
 echo ==================================================
 echo.
-echo This folder  /  이 폴더: %SCRIPT_DIR%
+echo This folder  /  이 폴더: !SCRIPT_DIR!
 echo.
 
 echo [Step 1 of 4] Looking for Node.js...  (1/4 Node.js 확인)
@@ -61,7 +63,7 @@ call wrangler --version
 if errorlevel 1 goto :INSTALL_FAIL
 echo.
 
-if not exist "%SCRIPT_DIR%\my-workers" mkdir "%SCRIPT_DIR%\my-workers"
+if not exist "!SCRIPT_DIR!\my-workers" mkdir "!SCRIPT_DIR!\my-workers"
 
 echo ==================================================
 echo    ALL DONE. Wrangler is ready to use.
@@ -72,9 +74,9 @@ echo ==================================================
 echo.
 echo Opening the dashboard window now. This window will close by itself.
 echo 잠시 후 대시보드 창이 열리고, 이 창은 저절로 닫힙니다.
-"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\lib\open_dashboard.ps1"
-if not errorlevel 1 exit /b 0
-start "" "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\lib\start.ps1"
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\lib\open_dashboard.ps1"
+if !ERRORLEVEL! EQU 0 exit /b 0
+start "" "%PS%" -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!\lib\start.ps1"
 exit /b 0
 
 :NO_NODE
