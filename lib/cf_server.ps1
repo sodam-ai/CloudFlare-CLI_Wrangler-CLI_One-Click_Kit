@@ -90,7 +90,7 @@ function Complete-Run {
         }
         'exists' {
             $state = 'unknown'
-            if ($rc -eq 0) { $state = 'taken' } elseif ($text -match '10007') { $state = 'free' }
+            if ($rc -eq 0) { $state = 'taken' } elseif ($text -match '\[code: 10007\]') { $state = 'free' }
             $script:checked[$r.name] = $state
             $res.ok = ($state -ne 'unknown')
             $res.exists = $state
@@ -139,13 +139,20 @@ function Complete-Run {
                 $script:auth = $null
             }
         }
+        'gone' {
+            # '그런 것이 없다'(10007)고 할 때만 내려간 것으로 봅니다.
+            $res.ok = ($text -match '\[code: 10007\]')
+            if ($res.ok) { Remove-KitRecord $kit $r.project; $script:checked.Remove($r.name) }
+            elseif ($rc -eq 0) { $res.reason = 'stillthere' }
+            else { $res.reason = Get-FailReason $text }
+        }
         'logout' {
             $res.ok = ($rc -eq 0)
             if ($res.ok) { $script:auth = @{ known = $true; loggedIn = $false; email = ''; accounts = @() }; $script:account = ''; $script:checked = @{}; $script:authAt = $null }
         }
         default {
             if ($rc -ne 0) { $res.reason = Get-FailReason $text }
-            if ($rc -ne 0 -and $r.act -eq 'history' -and $text -match '10007') { $res.reason = 'neverdeployed' }
+            if ($rc -ne 0 -and $r.act -eq 'history' -and $text -match '\[code: 10007\]') { $res.reason = 'neverdeployed' }
         }
     }
     $r.result = $res
@@ -161,6 +168,20 @@ function Get-KitAccountId {
 }
 
 # cmd 줄 하나를 만듭니다. 값은 모두 고정 문자열이거나 형식을 검사한 값입니다.
+# 내리기 대상: 이 창에서 올린 기록이 있고, 지금 로그인한 계정이 올렸던 계정일 때만.
+# 이름은 설정 파일이 아니라 올릴 때 적어 둔 것을 씁니다.
+function Get-DownTarget([string]$project) {
+    if (-not (Resolve-KitProject $kit $project)) { return @{ err = 'project' } }
+    $rec = (Get-KitRecords $kit)[$project]
+    if (-not $rec -or -not (Test-KitName ([string]$rec.name))) { return @{ err = 'norecord' } }
+    if (-not ($script:auth -and $script:auth.loggedIn)) { return @{ err = 'login' } }
+    if (@($script:auth.accounts).Count -gt 1 -and -not $script:account) { return @{ err = 'account' } }
+    $id = Get-KitAccountId
+    $fresh = ($script:authAt -and ((Get-Date) - $script:authAt).TotalSeconds -lt 120)
+    if (-not ($fresh -and $id -and [string]$rec.account -ceq $id)) { return @{ err = 'otheraccount' } }
+    return @{ project = $project; name = [string]$rec.name; account = $id }
+}
+
 function New-Line([string]$exe, [string]$js, [string]$tail) {
     $s = '"' + $exe + '"'
     if ($js) { $s += ' "' + $js + '"' }
@@ -227,9 +248,9 @@ function Get-State {
     $projects = @()
     foreach ($p in (Get-KitProjects $kit)) {
         $rec = $records[$p.name]
-        $url = ''; $when = ''
-        if ($rec) { $url = [string]$rec.url; $when = [string]$rec.when }
-        $projects += @{ name = $p.name; type = $p.type; url = $url; when = $when }
+        $url = ''; $when = ''; $worker = ''
+        if ($rec) { $url = [string]$rec.url; $when = [string]$rec.when; $worker = [string]$rec.name }
+        $projects += @{ name = $p.name; type = $p.type; url = $url; when = $when; published = [bool]$rec; worker = $worker }
     }
     $auth = $script:auth
     if (-not $auth) { $auth = @{ known = $false; loggedIn = $false; email = ''; accounts = @() } }
@@ -297,6 +318,12 @@ function Handle-Run($ctx, $body) {
             if ($data) { $lines += (New-Line $node.path $wr.js 'logout') }
             $lines += (New-Line $node.path $npm 'uninstall -g wrangler')
             $ok = Start-Run $act $lines $env:SystemRoot @{ data = $data }
+        }
+        'gone' {
+            $t = Get-DownTarget ([string]$body.project)
+            if ($t.err) { Send-Err $ctx $t.err; return }
+            [IO.File]::WriteAllText((Join-Path $WorkDir 'empty.json'), '{}')
+            $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $t.name + ' --json --config empty.json')) $WorkDir @{ project = $t.project; name = $t.name; account = $t.account }
         }
         { $_ -ceq 'preview' -or $_ -ceq 'deploy' -or $_ -ceq 'exists' -or $_ -ceq 'history' } {
             $f = Get-ProjectFacts ([string]$body.project)
@@ -375,9 +402,21 @@ function Handle-Api($ctx, [string]$path, $req) {
                 Start-Process -FilePath (Join-Path $kit 'RUN.bat') -WorkingDirectory $kit
                 Send-Json $ctx @{ ok = $true }; return
             }
-            if (@('login', 'dev') -cnotcontains $task) { Send-Err $ctx 'task' 400; return }
+            if (@('login', 'dev', 'delete') -cnotcontains $task) { Send-Err $ctx 'task' 400; return }
             if (-not (Get-KitWrangler)) { Send-Err $ctx 'nowrangler'; return }
             $argLine = '-NoProfile -ExecutionPolicy Bypass -NoExit -File "' + (Join-Path $PSScriptRoot 'console_task.ps1') + '" -Task ' + $task
+            if ($task -ceq 'delete') {
+                $t = Get-DownTarget ([string]$body.project)
+                if ($t.err) { Send-Err $ctx $t.err; return }
+                # 되돌릴 수 없으므로 이름을 그대로 입력해야 합니다.
+                if (-not (($body.confirm -is [string]) -and $body.confirm -ceq $t.name)) { Send-Err $ctx 'confirm' 400; return }
+                # 설정 파일이나 .env 가 대상을 바꾸지 못하게, 빈 작업 폴더와 빈 설정을 씁니다.
+                $empty = Join-Path $WorkDir 'empty.json'
+                [IO.File]::WriteAllText($empty, '{}')
+                # 지울지 묻는 것은 검은 창의 Wrangler 가 합니다(창 뒤에서 돌리면 스스로 '예'를 고릅니다).
+                $argLine += ' -Name ' + $t.name + ' -Account ' + $t.account + ' -Config "' + $empty + '"'
+                if ($env:KIT_NO_WINDOW -eq '1') { Send-Json $ctx @{ ok = $true }; return }
+            }
             if ($task -ceq 'dev') {
                 $project = [string]$body.project
                 $f = Get-ProjectFacts $project
@@ -391,6 +430,15 @@ function Handle-Api($ctx, [string]$path, $req) {
         }
         '/api/open' {
             switch -CaseSensitive ([string]$body.kind) {
+                'edit' {
+                    $d = Resolve-KitProject $kit ([string]$body.project)
+                    if (-not $d) { Send-Err $ctx 'project'; return }
+                    $file = Get-KitEditFile $d $PSScriptRoot
+                    if (-not $file) { Send-Err $ctx 'nofile' 404; return }
+                    # 메모장은 파일을 실행하지 않고 글로만 엽니다.
+                    if ($env:KIT_NO_WINDOW -ne '1') { Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\notepad.exe') -ArgumentList ('"' + $file + '"') }
+                    Send-Json $ctx @{ ok = $true; file = $file.Substring([IO.Path]::GetFullPath($d).TrimEnd('\').Length + 1) }; return
+                }
                 'folder' {
                     $d = Get-KitProjectsDir $kit
                     if ([string]$body.project) { $d = Resolve-KitProject $kit ([string]$body.project) }

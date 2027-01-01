@@ -43,4 +43,13 @@ if ($c.secrets.Count -gt 0) {
 }
 if ($c.partial) { Stop-Deploy '파일을 다 확인하지 못해 멈췄어요. / Could not check every file.' }
 if ($c.build) { Confirm-Run ('올리기 전에 이 명령이 실행돼요 / This command runs first: ' + (Get-KitShownText $c.build)) }
+# 같은 이름이 이미 있으면 덮어쓰게 되므로 묻습니다. 확인하지 못해도 묻습니다(대시보드와 같은 기준).
+Write-Host '같은 이름이 이미 있는지 확인하는 중... / Checking the name...'
+$state = Get-KitNameState $c
+if ($state -ne 'free' -and -not ($state -eq 'taken' -and (Test-KitOwnPublish $c (Split-Path -Parent $PSScriptRoot)))) {
+    if ($state -eq 'taken') { Write-Host ('내 계정에 "' + $c.name + '" 이름이 이미 있어요. 올리면 그 내용을 덮어씁니다. / This name already exists and will be overwritten.') -ForegroundColor Yellow }
+    else { Write-Host ('"' + (Get-KitShownText $c.name) + '" 이름이 이미 있는지 확인하지 못했어요. 있다면 덮어씁니다. / Could not check the name.') -ForegroundColor Yellow }
+    Write-Host '덮어써도 괜찮을 때만 y 를 입력하세요. / Type y to overwrite.'
+    if ((Read-Host '>') -ne 'y') { Stop-Deploy '취소했어요. / Cancelled.' }
+}
 exit 0

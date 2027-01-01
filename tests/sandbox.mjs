@@ -41,8 +41,12 @@ export function makeSandbox() {
     if (args[0] === 'logout' && mode.logout === 'fail') process.exit(1);
     if (args[0] === 'whoami') console.log(JSON.stringify({ loggedIn: mode.loggedIn, email: 'tester@example.com', accounts: mode.accounts }));
     else if (args[0] === 'deployments') {
+      if (mode.taken === 'error') { console.error('fetch failed: ENOTFOUND api.cloudflare.com/client/v4/accounts/9f10007a/workers'); process.exit(1); }
       if (mode.taken) console.log('[]');
       else { console.error('This Worker does not exist on your account. [code: 10007]'); process.exit(1); }
+    } else if (args[0] === 'delete') {
+      fs.appendFileSync(path.join(root, 'account.log'), 'delete ' + (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '\\n');
+      console.log('Successfully deleted ' + args[1]);
     } else if (args[0] === 'deploy') {
       fs.appendFileSync(path.join(root, 'account.log'), (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '\\n');
       if (mode.deploy === 'subdomain') { console.error('You need to register a workers.dev subdomain'); process.exit(1); }

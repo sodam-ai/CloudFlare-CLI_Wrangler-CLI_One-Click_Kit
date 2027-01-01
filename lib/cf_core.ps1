@@ -266,3 +266,69 @@ function Set-KitRecord([string]$kit, [string]$project, $value) {
     $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
     [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $map -Depth 5), (New-Object Text.UTF8Encoding($false)))
 }
+
+function Remove-KitRecord([string]$kit, [string]$project) {
+    $map = Get-KitRecords $kit
+    $map.Remove($project)
+    $f = Join-Path (Get-KitProjectsDir $kit) '.published.json'
+    [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $map -Depth 5), (New-Object Text.UTF8Encoding($false)))
+}
+
+# '고치기'에서 여는 파일 하나: 웹페이지는 올릴 폴더의 index.html, 프로그램은 설정의 main.
+# 프로젝트 폴더 밖이거나 바로 가기(링크)를 거치는 파일, 글이 아닌 파일은 열지 않습니다.
+function Get-KitEditFile([string]$dir, [string]$libDir) {
+    if ((Get-KitConfigType $dir) -ne 'wrangler') { return $null }
+    $env:Path = Get-KitFreshPath
+    $cfg = Get-KitConfig (Get-KitNode) (Get-KitWrangler) $dir $libDir
+    if (-not $cfg) { return $null }
+    $root = [IO.Path]::GetFullPath($dir).TrimEnd('\') + '\'
+    $wanted = @()
+    if ($cfg.assetsDir) { $wanted += ([string]$cfg.assetsDir).TrimEnd('\', '/') + '\index.html' }
+    if ($cfg.main) { $wanted += [string]$cfg.main }
+    foreach ($w in $wanted) {
+        try {
+            $full = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $w))
+            if (-not $full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if ($full -notmatch '\.(html?|js|mjs|cjs|ts|mts|jsx|tsx|py|css|json|txt|md)\z') { continue }
+            if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
+            $linked = $false
+            for ($p = $full; $p.Length -gt $root.Length; $p = [IO.Path]::GetDirectoryName($p)) {
+                if (@('SymbolicLink', 'Junction') -contains (Get-Item -LiteralPath $p -Force).LinkType) { $linked = $true; break }
+            }
+            if (-not $linked) { return $full }
+        } catch {}
+    }
+    return $null
+}
+
+# 이 이름이 계정에 이미 있는지 봅니다: free / taken / unknown.
+function Get-KitNameState($check) {
+    if (-not (Test-KitName $check.name)) { return 'unknown' }
+    $ErrorActionPreference = 'Continue'
+    Push-Location -LiteralPath $check.dir
+    try {
+        # 입력을 닫아 두면 질문이 나와도 사람이 친 글을 가져가지 않습니다.
+        $out = ($null | & $check.node.path $check.wr.js deployments list --name $check.name --json --config $check.config 2>&1 | Out-String)
+        if ($LASTEXITCODE -eq 0) { return 'taken' }
+        if ($out -match '\[code: 10007\]') { return 'free' }
+    } catch {} finally { Pop-Location }
+    return 'unknown'
+}
+
+# 대시보드가 같은 계정으로 올린 기록이 있으면 '내가 올린 것'입니다. 계정이 확실하지 않으면 아닙니다.
+function Test-KitOwnPublish($check, [string]$kit) {
+    $rec = (Get-KitRecords $kit)[(Split-Path -Leaf $check.dir)]
+    if (-not $rec -or [string]$rec.name -cne $check.name -or -not $rec.account) { return $false }
+    $id = [string]$check.account
+    if (-not $id) { $id = [string]$env:CLOUDFLARE_ACCOUNT_ID }
+    if (-not $id) {
+        $ErrorActionPreference = 'Continue'
+        try {
+            $text = ($null | & $check.node.path $check.wr.js whoami --json 2>$null | Out-String)
+            $a = $text.IndexOf('{'); $b = $text.LastIndexOf('}')
+            $list = @(($text.Substring($a, $b - $a + 1) | ConvertFrom-Json).accounts | Where-Object { $_ })
+            if ($list.Count -eq 1) { $id = [string]$list[0].id }
+        } catch {}
+    }
+    return [bool]($id -and [string]$rec.account -ceq $id)
+}
