@@ -217,7 +217,7 @@ Each project has `my-workers\<name>\wrangler.jsonc`. Find it with the **폴더**
 
 - Names allow **lower-case letters, digits and hyphens**, up to 63 characters, starting and ending with a letter or digit. Windows reserved names such as `con`, `nul`, `com1` are refused.
 - Keep **only one** config file per project (one of `wrangler.json`, `wrangler.jsonc`, `wrangler.toml`).
-- `account_id`, domain connection (`custom_domain` in `routes`) and a pre-deploy command (`build.command`) are for experienced users. The window asks first or stops.
+- `account_id`, address connection (`route`, `routes`) and a pre-deploy command (`build.command`) are for experienced users. The window asks first or stops.
 
 ### 8-2. Environment variables
 
@@ -264,10 +264,14 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 | A secret file such as `.env` or `.pem` in the public folder | Does not publish and shows the file names |
 | The same name already exists in your account | Asks before overwriting |
 | The config has a pre-deploy command | Shows the command and asks for consent |
-| The config connects a domain **(after v1.1.0)** | Shows the domain and asks for consent |
+| The config connects an address (`route`, `routes`) **(after v1.1.0)** | Shows the address and asks for consent |
 | The public folder is outside the project **(after v1.1.0)** | Does not publish; also asks before previewing on your PC |
-| Preview would touch real data or outside code **(after v1.1.0)** | Shows what it would touch and asks for consent |
+| Preview would touch your real account, real data or outside code (`remote`, AI, VPC, containers, an outside database and so on) **(after v1.1.0)** | Shows what it would touch and asks for consent |
+| The public folder contains a link (shortcut) file **(after v1.1.0)** | Does not publish |
+| The config builds a container (Dockerfile) **(after v1.1.0)** | Asks before practice and publish; does not build if it reads files outside the project |
 | You are confirmed to be logged out **(after v1.1.0)** | Refuses publishing and history |
+
+> **Limit:** these checks are meant to **prevent mistakes**. They cannot stop every trick in a project that someone built to do harm. Do not run or publish a project when you do not know who made it.
 
 > **Caution:** the secret-file check looks at **file names**, and only in the **public folder**. It cannot find a password written inside your program code. Never write passwords or keys in code.
 
@@ -663,7 +667,8 @@ Written from the Git history. Click to expand.
 <summary><strong>After v1.1.0 (not yet released)</strong></summary>
 
 - The publish record is saved safely; if it is damaged or read-only, earlier records are kept and the window no longer hangs
-- Consent before connecting a domain; folders outside the project are blocked from publishing
+- Consent before connecting an address; folders outside the project and link files are blocked from publishing
+- Consent before building a container; the black window also asks before connecting an address
 - Consent when "preview on my PC" would touch real data or outside code
 - Publishing and history are refused once you are confirmed logged out
 - A failed account check no longer locks account selection
