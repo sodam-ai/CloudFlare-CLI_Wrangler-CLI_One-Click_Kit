@@ -5,7 +5,7 @@ Even when an English screen appears, you can look up its meaning here.
 
 > This guide covers **install / run / use / how it works / quick start / prerequisites /
 > download / troubleshooting / workflow / file & doc locations / commands / license**.
-> Pictures and fuller explanations are in [README.en.md](./README.en.md). Items marked **(after v1.1.0)** are not yet in the ZIP of release `v1.1.0`.
+> Pictures and fuller explanations are in [README.en.md](./README.en.md). This guide describes release `v1.1.1`.
 
 ---
 
@@ -130,9 +130,9 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 - Secret files such as `.env` in the public folder block the deploy.
 - If the name already exists, you are asked before it is overwritten.
 - **연습** checks without publishing.
-- **(after v1.1.0)** If the config connects an address (`route`, `routes`), you see it and must agree.
-- **(after v1.1.0)** If the config builds a container (Dockerfile), you must agree before practice or publish. These checks prevent mistakes, so do not run or publish a project from someone you do not know.
-- **(after v1.1.0)** A public folder outside the project is not published. Preview also asks first when it would touch your real account, data or outside code. A public folder containing a link (shortcut) file is not published.
+- If the config connects an address (`route`, `routes`), you see it and must agree.
+- If the config builds a container (Dockerfile), you must agree before practice or publish. These checks prevent mistakes, so do not run or publish a project from someone you do not know.
+- A public folder outside the project is not published. Preview also asks first when it would touch your real account, data or outside code. A public folder containing a link (shortcut) file is not published.
 - The secret-file check looks at **file names** in the **public folder** only. It cannot find a password written inside code.
 - A new account needs a **workers.dev address** once; the window offers a button to open that screen.
 - Deploying from the black window (keyboard menu 6, `RUN.bat` 8) also asks when the name already exists.
@@ -274,7 +274,7 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 | No file found to edit | Open it yourself with **폴더** |
 | The account differs from the one used to deploy | Log in to that account, or pick it in the window |
 | No **인터넷에서 내리기** button | It shows only for things deployed from this window; otherwise use `RUN.bat` 12 |
-| "Record file could not be saved" **(after v1.1.0)** | Check that `my-workers\.published.json` is not read-only |
+| "Record file could not be saved" | Check that `my-workers\.published.json` is not read-only |
 | `address already in use` | Press **x** in the other preview window |
 | `EPERM` / permission | Move the kit folder **outside OneDrive** |
 | Blue "Windows protected your PC" | See **0.5 Unblock** → "More info → Run anyway" |
