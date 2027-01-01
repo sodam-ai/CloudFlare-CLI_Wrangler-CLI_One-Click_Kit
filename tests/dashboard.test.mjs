@@ -511,3 +511,33 @@ test('dashboard: a failed account check does not lock the window', { timeout: 12
   assert.equal(st.account, '');
   assert.equal((await s.run({ act: 'whoami', ...(st.account && { account: st.account }) })).ok, true);
 });
+
+test('dashboard: a container build is not run without consent', { timeout: 240000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  await s.call('/api/new', { kind: 'hello', name: 'boxed' });
+  await s.run({ act: 'whoami' });
+  const dir = path.join(box.kit, 'my-workers/boxed');
+  fs.writeFileSync(path.join(dir, 'Dockerfile'), 'FROM scratch\n');
+  const write = (image) => fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'boxed', containers: [{ class_name: 'C', image }] }));
+
+  await t.test('preview and publish both ask first', async () => {
+    write('./Dockerfile');
+    for (const act of ['preview', 'deploy']) {
+      const r = await s.run({ act, project: 'boxed', overwrite: true });
+      assert.equal(r.err, 'build', act);
+      assert.match(r.risks.join(' '), /Docker/, act);
+    }
+    assert.doesNotMatch(box.calls(), /^deploy/m);
+    assert.equal((await s.run({ act: 'deploy', project: 'boxed', overwrite: true, allowBuild: true })).ok, true);
+  });
+
+  await t.test('a Dockerfile outside the project is never built', async () => {
+    fs.writeFileSync(path.join(box.kit, 'my-workers/Dockerfile'), 'FROM scratch\n');
+    write('../Dockerfile');
+    const before = (box.calls().match(/^deploy /gm) || []).length;
+    for (const act of ['preview', 'deploy']) assert.equal((await s.run({ act, project: 'boxed', overwrite: true, allowBuild: true })).err, 'outsidecontainer', act);
+    assert.equal((box.calls().match(/^deploy /gm) || []).length, before);
+  });
+});

@@ -209,3 +209,24 @@ test('black window removal: runs only where Wrangler can ask, with the pinned ac
   assert.deepEqual(deletes(), [`delete my-hello --config ${config}`]);
   assert.match(fs.readFileSync(path.join(box.root, 'account.log'), 'utf8'), new RegExp('delete ' + id));
 });
+
+test('black window deploy: asks before connecting an address or building a container', { timeout: 180000 }, () => {
+  const box = makeSandbox();
+  const dir = workers(box, 'my-hello');
+  fs.mkdirSync(dir, { recursive: true });
+  const write = (extra) => fs.writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ name: 'my-hello', ...extra }));
+  const check = (answer) => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(box.kit, 'lib/check_deploy.ps1')],
+    { cwd: box.kit, env: { ...sandboxEnv(box), KIT_CHECK_DIR: dir, KIT_CHECK_TASK: 'deploy' }, input: answer + '\r\n', timeout: 60000 });
+  write({ route: 'www.example.com/*' });
+  assert.equal(check('n').status, 1, 'an address is not connected without consent');
+  const yes = check('y');
+  assert.equal(yes.status, 0);
+  assert.ok(yes.stdout.toString('utf8').includes('www.example.com/*'));
+  fs.writeFileSync(path.join(dir, 'Dockerfile'), 'FROM scratch\n');
+  write({ containers: [{ class_name: 'C', image: './Dockerfile' }] });
+  assert.equal(check('n').status, 1, 'a container is not built without consent');
+  assert.equal(check('y').status, 0);
+  fs.writeFileSync(workers(box, 'Dockerfile'), 'FROM scratch\n');
+  write({ containers: [{ class_name: 'C', image: '../Dockerfile' }] });
+  assert.equal(check('y').status, 1, 'a Dockerfile outside the project is never built');
+});

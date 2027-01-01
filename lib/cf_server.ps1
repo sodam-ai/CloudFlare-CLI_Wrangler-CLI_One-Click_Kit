@@ -352,7 +352,8 @@ function Handle-Run($ctx, $body) {
             if ($f.account -and $act -cne 'preview' -and $f.account -cne (Get-KitAccountId)) { Send-Err $ctx 'accountconfig'; return }
             if ($act -ceq 'exists') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + ' --json' + $conf)) $f.dir $meta; break }
             # 연습 배포와 배포는 설정에 적힌 '배포 전 명령'을 실제로 실행하므로 동의가 필요합니다.
-            if ($f.build -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build) } 409; return }
+            if ($f.blocked -ceq 'outsidecontainer') { Send-Err $ctx $f.blocked; return }
+            if (($f.build -or $f.containers) -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build); risks = @($f.risks) } 409; return }
             if ($act -ceq 'preview') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deploy --dry-run' + $conf)) $f.dir $meta; break }
             if ($f.blocked) { Send-Err $ctx $f.blocked; return }
             if ($f.secrets.Count -gt 0) { Send-Json $ctx @{ err = 'secrets'; files = @($f.secrets) } 409; return }

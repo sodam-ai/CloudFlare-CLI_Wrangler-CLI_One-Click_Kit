@@ -248,7 +248,8 @@ function Get-KitProjectCheck([string]$dir, [string]$libDir) {
     $check = @{ err = ''; blocked = ''; dir = $dir; node = $node; wr = $wr; name = [string]$cfg.name; build = [string]$cfg.build; account = [string]$cfg.accountId
         config = @(Get-KitConfigFiles $dir)[0]; assets = ''; files = @(); fileCount = 0; secrets = @(); partial = $false
         domains = @($cfg.domains | Where-Object { $_ } | ForEach-Object { Get-KitShownText $_ })
-        risks = @($cfg.risks | Where-Object { $_ } | ForEach-Object { Get-KitShownText $_ }) }
+        risks = @($cfg.risks | Where-Object { $_ } | ForEach-Object { Get-KitShownText $_ })
+        containers = [bool]$cfg.containers }
     if ($cfg.assetsDir) {
         $a = [string]$cfg.assetsDir
         $check.assets = $a
@@ -267,6 +268,14 @@ function Get-KitProjectCheck([string]$dir, [string]$libDir) {
         } else { $check.blocked = 'noassets' }
         # 배포 전 명령이 공개 폴더를 다시 만들 수 있으면 미리 본 파일이 올라간다는 보장이 없습니다.
         if ($check.build -and $check.blocked -ne 'outsideassets') { $check.blocked = 'buildassets' }
+    }
+    # 컨테이너 빌드는 밖의 파일을 이미지에 담을 수 있으므로, 프로젝트 밖이면 만들지도 않습니다.
+    foreach ($p in @($cfg.containerPaths | Where-Object { $_ })) {
+        if (-not (Test-KitInside $dir ([string]$p))) {
+            $check.blocked = 'outsidecontainer'
+            $check.risks = @($check.risks) + ('프로젝트 밖의 파일로 빌드함: ' + (Get-KitShownText ([string]$p)))
+            break
+        }
     }
     return $check
 }

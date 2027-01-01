@@ -268,7 +268,10 @@ If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `
 | The public folder is outside the project **(after v1.1.0)** | Does not publish; also asks before previewing on your PC |
 | Preview would touch your real account, real data or outside code (`remote`, AI, VPC, containers, an outside database and so on) **(after v1.1.0)** | Shows what it would touch and asks for consent |
 | The public folder contains a link (shortcut) file **(after v1.1.0)** | Does not publish |
+| The config builds a container (Dockerfile) **(after v1.1.0)** | Asks before practice and publish; does not build if it reads files outside the project |
 | You are confirmed to be logged out **(after v1.1.0)** | Refuses publishing and history |
+
+> **Limit:** these checks are meant to **prevent mistakes**. They cannot stop every trick in a project that someone built to do harm. Do not run or publish a project when you do not know who made it.
 
 > **Caution:** the secret-file check looks at **file names**, and only in the **public folder**. It cannot find a password written inside your program code. Never write passwords or keys in code.
 
@@ -665,6 +668,7 @@ Written from the Git history. Click to expand.
 
 - The publish record is saved safely; if it is damaged or read-only, earlier records are kept and the window no longer hangs
 - Consent before connecting an address; folders outside the project and link files are blocked from publishing
+- Consent before building a container; the black window also asks before connecting an address
 - Consent when "preview on my PC" would touch real data or outside code
 - Publishing and history are refused once you are confirmed logged out
 - A failed account check no longer locks account selection
