@@ -46,10 +46,7 @@ export function makeSandbox() {
       else { console.error('This Worker does not exist on your account. [code: 10007]'); process.exit(1); }
     } else if (args[0] === 'delete') {
       fs.appendFileSync(path.join(root, 'account.log'), 'delete ' + (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '\\n');
-      if (mode.delete === 'fail') { console.error('fetch failed'); process.exit(1); }
-      if (mode.delete === 'gone') { console.error('This Worker does not exist on your account. [code: 10007]'); process.exit(1); }
-      if (mode.delete === 'cancel') console.log('Nothing was deleted');
-      else console.log('Successfully deleted ' + args[1]);
+      console.log('Successfully deleted ' + args[1]);
     } else if (args[0] === 'deploy') {
       fs.appendFileSync(path.join(root, 'account.log'), (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '\\n');
       if (mode.deploy === 'subdomain') { console.error('You need to register a workers.dev subdomain'); process.exit(1); }

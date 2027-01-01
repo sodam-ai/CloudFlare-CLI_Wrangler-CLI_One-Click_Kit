@@ -177,13 +177,14 @@
     node: 'Node.js 버전이 낮아요.',
     conflict: '인터넷에 있는 설정과 달라서 안전하게 멈췄어요. "전체 메뉴"에서 내용을 확인하고 진행해 주세요.',
     network: '인터넷 연결에 문제가 있어요. 연결을 확인하고 다시 해 주세요.',
+    stillthere: '아직 인터넷에 올라가 있어요. 검은 창에서 y 를 눌러 지운 뒤 "다시 확인"을 누르세요. 그만두었다면 그대로 두면 됩니다.',
     neverdeployed: '인터넷에 올라가 있지 않아요. 올리고 나면 여기에 기록이 보여요.',
     dataleft: '일부 로그인 정보 폴더를 지우지 못했어요.',
     other: '실패했어요. "자세한 기록 보기"를 확인해 주세요.'
   };
   var TITLES = {
     'install-node': 'Node.js 설치', 'install-wrangler': 'Wrangler 설치·업데이트', 'remove-wrangler': 'Wrangler 제거',
-    logout: '로그아웃', preview: '연습 (아직 올리지 않음)', deploy: '인터넷에 올리기', exists: '같은 이름 확인', history: '배포 기록', delete: '인터넷에서 내리기'
+    logout: '로그아웃', preview: '연습 (아직 올리지 않음)', deploy: '인터넷에 올리기', exists: '같은 이름 확인', history: '배포 기록', gone: '인터넷에서 내리기'
   };
 
   function ask(title, nodes, okText) {
@@ -297,9 +298,10 @@
       if (r.act === 'deploy' && res.ok) msg = res.url ? '올렸어요! 주소: ' + res.url : '올렸어요. 주소는 Cloudflare 사이트에서 확인해 주세요.';
       if (r.act === 'preview' && res.ok) msg = '연습 결과 문제가 없어요. 아직 인터넷에 올라가지 않았습니다.';
       if (r.act === 'exists') msg = res.ok ? '확인했어요.' : (REASONS[res.reason] || REASONS.other);
-      if (r.act === 'delete' && res.ok) msg = '인터넷에서 내렸어요. 내 PC의 파일은 그대로 남아 있어요.';
-      if (byUser && !res.ok) msg = r.act === 'deploy' ? '중지했어요. 올라갔는지는 "기록"에서 확인해 주세요.' : r.act === 'delete' ? '중지했어요. 내려갔는지는 "기록"에서 확인해 주세요.' : '중지했어요.';
+      if (r.act === 'gone' && res.ok) msg = '인터넷에서 내렸어요. 내 PC의 파일은 그대로 남아 있어요.';
+      if (byUser && !res.ok) msg = r.act === 'deploy' ? '중지했어요. 올라갔는지는 "기록"에서 확인해 주세요.' : '중지했어요.';
       showJob(TITLES[r.act] || '작업', msg, res.ok ? 'ok' : byUser ? 'warn' : 'bad');
+      if (r.act === 'gone' && !res.ok) $('jobButtons').appendChild(btn('다시 확인', function () { $('jobCard').classList.add('hidden'); checkAccount(function () { run({ act: 'gone', project: r.project }); }); }, 'primary'));
       if (r.act === 'deploy' && res.ok && res.url) $('jobButtons').appendChild(btn('내 사이트 열기', function () { api('/api/open', { kind: 'site', project: r.project }); }, 'primary'));
       if (res.reason === 'subdomain' || res.reason === 'email') $('jobButtons').appendChild(btn('Cloudflare 화면 열기', function () { api('/api/open', { kind: 'workers' }); }, 'primary'));
       if (res.reason === 'login') $('jobButtons').appendChild(btn('로그인하기', login, 'primary'));
@@ -363,10 +365,25 @@
       if (!yes || input.value !== worker) return;
       var typed = input.value;
       // 창 밖에서 계정을 바꿨을 수 있으니, 지우기 직전에 지금 계정을 다시 확인합니다.
-      run({ act: 'whoami' }, function (res) {
-        if (!res.ok) { showJob('할 수 없어요', REASONS[res.reason] || REASONS.other, 'bad'); return; }
-        run({ act: 'delete', project: project, confirm: typed });
+      checkAccount(function () {
+        api('/api/console', { task: 'delete', project: project, confirm: typed }).then(function (r) {
+          if (!r.ok) { fail(r); return; }
+          $('jobLog').textContent = '';
+          $('jobDetails').open = false;
+          showJob('인터넷에서 내리기', '검은 창이 열렸어요. 거기서 y(지우기) 또는 n(그만두기)을 누른 뒤 아래 버튼을 눌러 주세요. "다른 Worker 가 쓰고 있다"(in use)는 말이 나오면 n 을 누르세요.', 'warn');
+          $('jobButtons').appendChild(btn('지워졌는지 확인', function () {
+            $('jobCard').classList.add('hidden');
+            checkAccount(function () { run({ act: 'gone', project: project }); });
+          }, 'primary'));
+        });
       });
+    });
+  }
+
+  function checkAccount(next) {
+    run({ act: 'whoami' }, function (res) {
+      if (!res.ok) { showJob('할 수 없어요', REASONS[res.reason] || REASONS.other, 'bad'); return; }
+      next();
     });
   }
 

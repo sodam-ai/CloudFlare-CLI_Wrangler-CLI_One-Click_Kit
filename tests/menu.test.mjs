@@ -179,3 +179,24 @@ test('black window deploy: asks before overwriting an existing name', { timeout:
   record('b'.repeat(32));
   assert.equal(check('').status, 1);
 });
+
+test('black window removal: runs only where Wrangler can ask, with the pinned account', { timeout: 120000 }, () => {
+  const box = makeSandbox();
+  const config = path.join(box.work, 'empty.json');
+  fs.mkdirSync(box.work, { recursive: true });
+  fs.writeFileSync(config, '{}');
+  const id = 'a'.repeat(32);
+  const deletes = () => box.calls().split('\n').filter((l) => l.startsWith('delete'));
+  const args = (name) => ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'lib\\console_task.ps1', '-Task', 'delete', '-Name', name, '-Account', id, '-Config', config];
+  // Redirected input or output: Wrangler would answer its own questions with yes.
+  spawnSync('powershell.exe', args('my-hello'), { cwd: box.kit, env: sandboxEnv(box), input: '', timeout: 60000 });
+  assert.deepEqual(deletes(), []);
+  // A real (minimized) console window of its own.
+  const inWindow = (name) => spawnSync(process.env.ComSpec, ['/d', '/c', `start "" /min /wait powershell.exe -NoProfile -ExecutionPolicy Bypass -File lib\\console_task.ps1 -Task delete -Name ${name} -Account ${id} -Config "${config}"`],
+    { cwd: box.kit, env: sandboxEnv(box), windowsVerbatimArguments: true, timeout: 60000 });
+  inWindow('Bad_Name');
+  assert.deepEqual(deletes(), []);
+  inWindow('my-hello');
+  assert.deepEqual(deletes(), [`delete my-hello --config ${config}`]);
+  assert.match(fs.readFileSync(path.join(box.root, 'account.log'), 'utf8'), new RegExp('delete ' + id));
+});

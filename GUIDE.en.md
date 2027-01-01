@@ -106,7 +106,7 @@ Double-click `START.bat` (`시작하기.bat` is the same). The **dashboard windo
 |---|---|
 | Three boxes on top | Node.js · Wrangler · login status |
 | **지금 할 일** (what to do now) | The one button to press next |
-| **내 프로젝트** (my projects) | 만들기 create · 내 PC에서 보기 preview · 연습 dry run · 인터넷에 올리기 deploy · 기록 history · 사이트 열기 open site · 폴더 folder |
+| **내 프로젝트** (my projects) | 만들기 create · 고치기 edit · 내 PC에서 보기 preview · 연습 dry run · 인터넷에 올리기 deploy · 기록 history · 사이트 열기 open site · 폴더 folder · 인터넷에서 내리기 take down |
 | **도구** (tools) | update · log out · remove · full menu (black window) |
 
 Closing the window ends it. A job already running is finished first.
@@ -120,7 +120,7 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 
 1. **로그인하기 (log in)** — a black window and your browser open. Press **Allow** in the browser, then **로그인했어요** in the dashboard.
 2. **새로 만들기 (new)** — pick a kind (hello program / web page) and a name: **lower-case letters, digits and hyphens** only.
-3. **폴더** opens the files. For a web page edit `public\index.html`.
+3. **고치기** (edit) opens the file in Notepad: `public\index.html` for a web page, `src\index.js` for the hello program. Save with **Ctrl+S**. **폴더** opens the folder for other files.
 4. **내 PC에서 보기** — press `b` in the black window to open the browser, `x` to stop.
 5. **인터넷에 올리기** — check the list of files that become public, confirm, and you get `https://...workers.dev`.
 
@@ -129,6 +129,16 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 - If the name already exists, you are asked before it is overwritten.
 - **연습** checks without publishing.
 - A new account needs a **workers.dev address** once; the window offers a button to open that screen.
+- Deploying from the black window (keyboard menu 6, `RUN.bat` 8) also asks when the name already exists.
+
+### Taking it down
+1. Press **인터넷에서 내리기** on the project.
+2. **Type the name** exactly as shown; only then does **내리기** become clickable.
+3. A **black window** opens and asks `Are you sure you want to delete ...?`. Press **y** to delete or **n** to stop. (Enter alone means yes.)
+4. If it says `currently in use by other Workers`, something else depends on it: press **n**.
+5. Close the black window and press **지워졌는지 확인** (check it is gone). The address stops working. **This cannot be undone.** Your local files stay.
+
+The button works only for things deployed **from this window**, while logged in to **the same account**. Delete anything else from the full menu (`RUN.bat` 12).
 
 ---
 
@@ -151,7 +161,7 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 
 ### 5-2. RUN.bat (full 21-item menu — English + Korean)
 
-`RUN.bat` shows English and Korean together. The dashboard button **전체 메뉴 (검은 창)** opens it too. Storage, secrets, rollback, delete and live logs are here.
+`RUN.bat` shows English and Korean together. The dashboard button **전체 메뉴 (검은 창)** opens it too. Storage, secrets, rollback, live logs and deleting things not deployed from the window are here.
 
 **Setup / Account**
 - 1) Check the Wrangler version
@@ -228,10 +238,12 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 | Install / update Wrangler | `npm install -g wrangler@latest` |
 | Log in / out | `wrangler login` / `wrangler logout` |
 | 만들기 (create) | Copies a template from the kit into `my-workers` (nothing downloaded) |
+| 고치기 | Opens the file in Notepad |
 | 내 PC에서 보기 | `wrangler dev` |
 | 연습 | `wrangler deploy --dry-run` |
 | 인터넷에 올리기 | `wrangler deploy --strict` |
 | 기록 | `wrangler deployments list` |
+| 인터넷에서 내리기 | `wrangler delete <deployed name>` |
 
 Black window only: `wrangler rollback` (RUN 10), `wrangler tail` (RUN 11), type your own command (RUN 18).
 
@@ -252,6 +264,9 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 | Secret files would be published | Move the listed files **out of** the public folder |
 | More than one config file | Keep only `wrangler.jsonc` in the project folder |
 | Window lost its connection | Close it and run `START.bat` again |
+| No file found to edit | Open it yourself with **폴더** |
+| The account differs from the one used to deploy | Log in to that account, or pick it in the window |
+| No **인터넷에서 내리기** button | It shows only for things deployed from this window; otherwise use `RUN.bat` 12 |
 | `address already in use` | Press **x** in the other preview window |
 | `EPERM` / permission | Move the kit folder **outside OneDrive** |
 | Blue "Windows protected your PC" | See **0.5 Unblock** → "More info → Run anyway" |

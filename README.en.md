@@ -69,10 +69,10 @@ Files downloaded from the internet (GitHub, etc.) may be **locked** by Windows f
 **Double-click `START.bat`** (`시작하기.bat` is the same). The **dashboard window** opens and its "what to do now" box points to the next button.
 
 ```
- (install if needed) → log in → create → preview on PC → deploy
+ (install if needed) → log in → create → edit → preview on PC → deploy
 ```
 
-You end with an address like **`https://...workers.dev`**. Secret files in the public folder block the deploy, and an existing name is never overwritten without asking.
+You end with an address like **`https://...workers.dev`**. Secret files in the public folder block the deploy, and an existing name is never overwritten without asking. What you deployed from the window can be taken down again with **인터넷에서 내리기** (you type the name, then answer y in a black window; it cannot be undone).
 
 If a window cannot be opened, a keyboard menu opens in the black window instead.
 
@@ -114,13 +114,15 @@ Each PDF has the same name with a `.pdf` extension, in the same folder. **MD and
 |---|---|
 | 로그인하기 (log in) | `wrangler login` |
 | 만들기 (create) | Copies a template from the kit (nothing downloaded) |
+| 고치기 (edit) | Opens the file in Notepad |
 | 내 PC에서 보기 (preview) | `wrangler dev` |
 | 연습 (dry run) | `wrangler deploy --dry-run` |
 | 인터넷에 올리기 (deploy) | `wrangler deploy --strict` |
 | 기록 (history) | `wrangler deployments list` |
+| 인터넷에서 내리기 (take down) | `wrangler delete <deployed name>` |
 | 로그아웃 (log out) | `wrangler logout` |
 
-> KV, D1, R2, secrets, Pages, rollback and delete are under **"전체 메뉴 (검은 창)"** (full menu). See **[GUIDE.en.md](./GUIDE.en.md)**.
+> KV, D1, R2, secrets, Pages, rollback and deleting things not deployed from the window are under **"전체 메뉴 (검은 창)"** (full menu). See **[GUIDE.en.md](./GUIDE.en.md)**.
 
 ---
 
