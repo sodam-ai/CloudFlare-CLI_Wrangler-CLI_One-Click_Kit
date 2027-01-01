@@ -63,6 +63,8 @@ function Complete-Run {
     $rc = $script:child.ExitCode
     $text = Read-LogText $r.log
     $res = @{ ok = ($rc -eq 0); rc = $rc; reason = ''; url = '' }
+    # 결과를 정리하다 문제가 생겨도 창이 꺼지거나 '진행 중'에 갇히면 안 됩니다.
+    try {
     switch ($r.act) {
         'whoami' {
             $script:auth = @{ known = $true; loggedIn = $false; email = ''; accounts = @() }
@@ -84,6 +86,8 @@ function Complete-Run {
             } else {
                 # 인터넷 문제 등으로 확인하지 못한 것은 '로그아웃'으로 보이지 않게 합니다.
                 $script:auth.known = $false
+                # 계정 목록을 모르는 동안 예전에 고른 계정을 붙들고 있지 않습니다.
+                $script:account = ''
                 $res.ok = $false
                 $res.reason = Get-FailReason $text
             }
@@ -110,7 +114,8 @@ function Complete-Run {
                     if ($u -notmatch '^https?://') { $u = 'https://' + $u }
                     if ($u -match '^https://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(/[^\s"<>]*)?\z') { $res.url = $u; break }
                 }
-                Set-KitRecord $kit $r.project @{ name = $r.name; url = $res.url; when = (Get-Date).ToString('yyyy-MM-dd HH:mm'); account = $r.account }
+                try { Set-KitRecord $kit $r.project @{ name = $r.name; url = $res.url; when = (Get-Date).ToString('yyyy-MM-dd HH:mm'); account = $r.account } }
+                catch { $res.reason = 'record' }
                 $script:checked.Remove($r.name)
             } else { $res.reason = Get-FailReason $text }
         }
@@ -137,12 +142,16 @@ function Complete-Run {
                 }
                 if ($left) { $res.reason = 'dataleft' }
                 $script:auth = $null
+                $script:account = ''
             }
         }
         'gone' {
             # '그런 것이 없다'(10007)고 할 때만 내려간 것으로 봅니다.
             $res.ok = ($text -match '\[code: 10007\]')
-            if ($res.ok) { Remove-KitRecord $kit $r.project; $script:checked.Remove($r.name) }
+            if ($res.ok) {
+                try { Remove-KitRecord $kit $r.project } catch { $res.reason = 'record' }
+                $script:checked.Remove($r.name)
+            }
             elseif ($rc -eq 0) { $res.reason = 'stillthere' }
             else { $res.reason = Get-FailReason $text }
         }
@@ -154,6 +163,10 @@ function Complete-Run {
             if ($rc -ne 0) { $res.reason = Get-FailReason $text }
             if ($rc -ne 0 -and $r.act -eq 'history' -and $text -match '\[code: 10007\]') { $res.reason = 'neverdeployed' }
         }
+    }
+    } catch {
+        $res.ok = $false; $res.reason = 'other'
+        try { Add-Content -LiteralPath (Join-Path $env:TEMP 'sodam-cf-kit-error.txt') -Value ((Get-Date).ToString('s') + ' ' + $_.Exception.Message + ' @ ' + $_.InvocationInfo.PositionMessage) } catch {}
     }
     $r.result = $res
     if ($script:held) { try { $script:mutex.ReleaseMutex() } catch {}; $script:held = $false }
@@ -331,6 +344,8 @@ function Handle-Run($ctx, $body) {
             $meta = @{ project = [string]$body.project; name = $f.name; account = (Get-KitAccountId) }
             # 검사한 설정 파일을 그대로 쓰게 합니다(파일 이름은 정해진 세 가지 중 하나).
             $conf = ' --config ' + $f.config
+            # 로그아웃이 확인된 상태에서는 올리거나 조회하지 않습니다(연습은 로그인 없이 됩니다).
+            if ($act -cne 'preview' -and $script:auth -and $script:auth.known -and -not $script:auth.loggedIn) { Send-Err $ctx 'login'; return }
             if ($act -ceq 'history') { $ok = Start-Run $act @(New-Line $node.path $wr.js ('deployments list --name ' + $f.name + $conf)) $f.dir $meta; break }
             if ($script:auth -and @($script:auth.accounts).Count -gt 1 -and -not $script:account -and $act -cne 'preview') { Send-Err $ctx 'account'; return }
             # 설정 파일의 account_id 는 고른 계정보다 우선하므로, 다르면 진행하지 않습니다.
@@ -342,6 +357,8 @@ function Handle-Run($ctx, $body) {
             if ($f.blocked) { Send-Err $ctx $f.blocked; return }
             if ($f.secrets.Count -gt 0) { Send-Json $ctx @{ err = 'secrets'; files = @($f.secrets) } 409; return }
             if ($f.partial) { Send-Err $ctx 'partial'; return }
+            # 화면 없이 올리면 Wrangler 가 묻지 않고 도메인을 가져오므로, 여기서 먼저 동의를 받습니다.
+            if ($f.domains.Count -gt 0 -and -not (($body.allowDomain -is [bool]) -and $body.allowDomain)) { Send-Json $ctx @{ err = 'domain'; domains = @($f.domains) } 409; return }
             $rec = (Get-KitRecords $kit)[[string]$body.project]
             # '내가 올린 것'은 방금 확인한 계정과 기록의 계정이 같을 때만 인정합니다.
             $id = Get-KitAccountId
@@ -391,7 +408,7 @@ function Handle-Api($ctx, [string]$path, $req) {
             $f = Get-ProjectFacts ([string]$body.project)
             if ($f.err) { Send-Err $ctx $f.err; return }
             Send-Json $ctx @{ name = $f.name; build = $f.build; blocked = $f.blocked; assets = $f.assets; fileCount = $f.fileCount
-                files = @($f.files); secrets = @($f.secrets); partial = $f.partial }
+                files = @($f.files); secrets = @($f.secrets); partial = $f.partial; domains = @($f.domains) }
             return
         }
         '/api/console' {
@@ -422,7 +439,7 @@ function Handle-Api($ctx, [string]$path, $req) {
                 $f = Get-ProjectFacts $project
                 if ($f.err) { Send-Err $ctx $f.err; return }
                 # 'dev' 도 설정에 적힌 명령을 실행하므로 같은 동의가 필요합니다.
-                if ($f.build -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build) } 409; return }
+                if (($f.build -or $f.risks.Count -gt 0) -and -not (($body.allowBuild -is [bool]) -and $body.allowBuild)) { Send-Json $ctx @{ err = 'build'; command = (Get-KitShownText $f.build); risks = @($f.risks) } 409; return }
                 $argLine += ' -Project "' + $project + '"'
             }
             Start-Process -FilePath $ps -ArgumentList $argLine -WorkingDirectory $env:SystemRoot

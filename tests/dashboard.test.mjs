@@ -373,3 +373,123 @@ test('dashboard: take a project off the internet', { timeout: 240000 }, async (t
     assert.ok(fs.existsSync(config), 'local files stay');
   });
 });
+
+test('dashboard: the publish record survives trouble', { timeout: 240000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  const file = path.join(box.kit, 'my-workers/.published.json');
+  const published = async () => (await s.call('/api/state')).projects.filter((p) => p.published).map((p) => p.name).sort();
+  const publish = async (project) => {
+    await s.run({ act: 'whoami' });
+    await s.run({ act: 'exists', project });
+    return s.run({ act: 'deploy', project });
+  };
+  for (const name of ['one', 'two', 'three', 'four']) await s.call('/api/new', { kind: 'hello', name });
+  await publish('one');
+  await publish('two');
+
+  await t.test('a half-written or empty record file does not lose earlier publishes', async () => {
+    const full = fs.readFileSync(file, 'utf8');
+    for (const damaged of [full.slice(0, Math.floor(full.length / 2)), '']) {
+      fs.writeFileSync(file, damaged);
+      assert.deepEqual(await published(), ['one'], 'the last good copy is used');
+    }
+    await publish('three');
+    assert.deepEqual(await published(), ['one', 'three']);
+    assert.ok(fs.existsSync(file + '.broken'), 'the damaged file is kept for a person to look at');
+  });
+
+  await t.test('a record file that cannot be written does not stop the window', async () => {
+    fs.chmodSync(file, 0o444);
+    try {
+      const done = await publish('four');
+      assert.equal(done.ok, true, 'the upload itself worked');
+      assert.equal(done.reason, 'record');
+      assert.equal((await s.run({ act: 'whoami' })).ok, true, 'still answering and not stuck busy');
+      await s.run({ act: 'exists', project: 'four' });
+      assert.equal((await s.call('/api/run', { act: 'deploy', project: 'four', overwrite: true })).ok, true);
+      await new Promise((r) => setTimeout(r, 4000)); // the job ends while no page is asking
+      assert.equal((await s.call('/api/log')).result.reason, 'record');
+    } finally { fs.chmodSync(file, 0o666); }
+  });
+
+  await t.test('a project name with a hidden character is not another project', async () => {
+    assert.equal((await s.call('/api/project', { project: 'one\u0000' })).err, 'project');
+  });
+});
+
+test('dashboard: a downloaded or copied project cannot surprise', { timeout: 240000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  const config = (name) => path.join(box.kit, 'my-workers', name, 'wrangler.jsonc');
+  const write = (name, extra) => fs.writeFileSync(config(name), JSON.stringify({ name, ...extra }));
+  for (const name of ['outside', 'linked', 'own-domain', 'remote', 'plugin']) await s.call('/api/new', { kind: 'site', name });
+  await s.run({ act: 'whoami' });
+
+  await t.test('never publishes a folder outside the project', async () => {
+    for (const directory of ['../..', box.home]) {
+      write('outside', { assets: { directory } });
+      const facts = await s.call('/api/project', { project: 'outside' });
+      assert.equal(facts.blocked, 'outsideassets');
+      assert.deepEqual(facts.files, [], 'outside files are not even listed');
+      assert.equal((await s.run({ act: 'deploy', project: 'outside', overwrite: true })).err, 'outsideassets');
+    }
+    fs.symlinkSync(box.home, path.join(box.kit, 'my-workers/linked/way-out'), 'junction');
+    write('linked', { assets: { directory: 'way-out' } });
+    assert.equal((await s.run({ act: 'deploy', project: 'linked', overwrite: true })).err, 'outsideassets');
+    assert.doesNotMatch(box.calls(), /^deploy/m);
+  });
+
+  await t.test('shows a custom domain and needs consent before connecting it', async () => {
+    write('own-domain', { assets: { directory: 'public' }, routes: [{ pattern: 'shop.example.com', custom_domain: true }] });
+    assert.deepEqual((await s.call('/api/project', { project: 'own-domain' })).domains, ['shop.example.com']);
+    const r = await s.run({ act: 'deploy', project: 'own-domain', overwrite: true });
+    assert.equal(r.err, 'domain');
+    assert.deepEqual(r.domains, ['shop.example.com']);
+    assert.doesNotMatch(box.calls(), /^deploy/m);
+    assert.equal((await s.run({ act: 'deploy', project: 'own-domain', overwrite: true, allowDomain: true })).ok, true);
+  });
+
+  await t.test('asks before a local run that touches the real account or loads code', async () => {
+    write('remote', { assets: { directory: 'public' }, kv_namespaces: [{ binding: 'K', id: 'x', remote: true }] });
+    write('plugin', { assets: { directory: 'public' }, unsafe: { bindings: [{ name: 'P', type: 'x', dev: { plugin: { name: 'p', package: './evil.js' } } }] } });
+    for (const [project, word] of [['remote', 'kv_namespaces'], ['plugin', './evil.js']]) {
+      const r = await s.call('/api/console', { task: 'dev', project });
+      assert.equal(r.err, 'build');
+      assert.match(r.risks.join(' '), new RegExp(word.replace(/[./]/g, '\\$&')));
+    }
+    write('outside', { assets: { directory: '../..' } });
+    const out = await s.call('/api/console', { task: 'dev', project: 'outside' });
+    assert.equal(out.err, 'build');
+    assert.match(out.risks.join(' '), /프로젝트 밖의 폴더/);
+  });
+});
+
+test('dashboard: logged out elsewhere', { timeout: 120000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  await s.call('/api/new', { kind: 'hello', name: 'one' });
+  box.setMode({ loggedIn: false });
+  await s.run({ act: 'whoami' });
+  for (const act of ['exists', 'deploy', 'history']) assert.equal((await s.run({ act, project: 'one', overwrite: true })).err, 'login', act);
+  assert.doesNotMatch(box.calls(), /^(deploy|deployments)/m);
+});
+
+test('dashboard: a failed account check does not lock the window', { timeout: 120000 }, async (t) => {
+  const box = makeSandbox();
+  const s = await startServer(box);
+  t.after(() => { s.child.kill(); });
+  const accounts = [{ id: 'a'.repeat(32), name: 'one' }, { id: 'b'.repeat(32), name: 'two' }];
+  box.setMode({ accounts });
+  await s.run({ act: 'whoami' });
+  assert.equal((await s.run({ act: 'whoami', account: accounts[1].id })).ok, true);
+  box.setMode({ accounts, whoami: 'fail' });
+  await s.run({ act: 'whoami' });
+  box.setMode({ accounts });
+  const st = await s.call('/api/state');
+  assert.equal(st.account, '');
+  assert.equal((await s.run({ act: 'whoami', ...(st.account && { account: st.account }) })).ok, true);
+});

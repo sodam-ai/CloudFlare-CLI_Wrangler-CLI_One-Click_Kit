@@ -39,6 +39,7 @@ export function makeSandbox() {
     fs.appendFileSync(path.join(root, 'calls.log'), args.join(' ') + '\\n');
     const mode = JSON.parse(fs.readFileSync(path.join(root, 'mode.json'), 'utf8'));
     if (args[0] === 'logout' && mode.logout === 'fail') process.exit(1);
+    if (args[0] === 'whoami' && mode.whoami === 'fail') { console.error('fetch failed'); process.exit(1); }
     if (args[0] === 'whoami') console.log(JSON.stringify({ loggedIn: mode.loggedIn, email: 'tester@example.com', accounts: mode.accounts }));
     else if (args[0] === 'deployments') {
       if (mode.taken === 'error') { console.error('fetch failed: ENOTFOUND api.cloudflare.com/client/v4/accounts/9f10007a/workers'); process.exit(1); }

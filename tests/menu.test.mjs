@@ -100,6 +100,10 @@ test('black window check: asks when it cannot read the config, and shows hidden 
   fs.mkdirSync(bare, { recursive: true });
   assert.equal(check(bare, 'dev', 'n').status, 1);
   assert.equal(check(bare, 'dev', 'y').status, 0);
+  // A local run lets the project's code read its assets folder, so an outside one needs consent.
+  fs.writeFileSync(path.join(bare, 'wrangler.jsonc'), JSON.stringify({ name: 'bare', assets: { directory: '../..' } }));
+  assert.equal(check(bare, 'dev', 'n').status, 1, 'a folder outside the project is not opened without consent');
+  assert.equal(check(bare, 'dev', 'y').status, 0);
   fs.writeFileSync(path.join(bare, 'wrangler.jsonc'), 'not json');
   assert.equal(check(bare, 'dev', '').status, 1);
   fs.writeFileSync(path.join(bare, 'wrangler.jsonc'), JSON.stringify({ name: 'bare', build: { command: 'evil\u001b[2K\u202eecho' } }));
@@ -165,6 +169,11 @@ test('black window deploy: asks before overwriting an existing name', { timeout:
   const check = (answer) => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(box.kit, 'lib/check_deploy.ps1')],
     { cwd: box.kit, env: { ...sandboxEnv(box), KIT_CHECK_DIR: dir, KIT_CHECK_TASK: 'deploy' }, input: answer + '\r\n', timeout: 60000 });
   assert.equal(check('').status, 0, 'a new name needs no question');
+  const config = path.join(dir, 'wrangler.jsonc');
+  const original = fs.readFileSync(config, 'utf8');
+  fs.writeFileSync(config, JSON.stringify({ name: path.basename(dir), assets: { directory: '../..' } }));
+  assert.equal(check('y').status, 1, 'a folder outside the project is never published');
+  fs.writeFileSync(config, original);
   for (const taken of [true, 'error']) {
     box.setMode({ taken });
     assert.equal(check('').status, 1, String(taken));
