@@ -5,6 +5,7 @@ Even when an English screen appears, you can look up its meaning here.
 
 > This guide covers **install / run / use / how it works / quick start / prerequisites /
 > download / troubleshooting / workflow / file & doc locations / commands / license**.
+> Pictures and fuller explanations are in [README.en.md](./README.en.md). Items marked **(after v1.1.0)** are not yet in the ZIP of release `v1.1.0`.
 
 ---
 
@@ -77,7 +78,7 @@ This causes double-click to do nothing, or a blue warning popup. Unlock it **onc
 
 | Item | Note |
 |---|---|
-| **Windows 10/11** | This kit is for Windows |
+| **Windows 11** | This kit is for Windows. Wrangler officially supports Windows 11 (Windows 10 was not checked) |
 | **Internet** | Needed for install, login, deploy |
 | **Edge or Chrome** | The dashboard window and login page open here |
 
@@ -92,6 +93,7 @@ The easiest way is to **double-click `START.bat`**. A window opens and, if somet
 If you prefer the black window, double-click `INSTALL.bat`. When four steps finish with **"ALL DONE"**, the dashboard window opens.
 
 - The Node.js button installs **for your account only**, without an administrator prompt (official nodejs.org file, checksum verified).
+- If Node.js is missing, `INSTALL.bat` tries **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use the button in the window.
 - "Node.js is too old" means your Node.js is below 22.19. Install the newest **LTS**.
 
 > Installing downloads from the internet and can take **1–2 minutes**.
@@ -128,6 +130,9 @@ A **keyboard menu** opens in the black window instead. Arrow keys + ENTER, or a 
 - Secret files such as `.env` in the public folder block the deploy.
 - If the name already exists, you are asked before it is overwritten.
 - **연습** checks without publishing.
+- **(after v1.1.0)** If the config connects a domain, you see it and must agree.
+- **(after v1.1.0)** A public folder outside the project is not published. Preview also asks first when it would touch real data or outside code.
+- The secret-file check looks at **file names** in the **public folder** only. It cannot find a password written inside code.
 - A new account needs a **workers.dev address** once; the window offers a button to open that screen.
 - Deploying from the black window (keyboard menu 6, `RUN.bat` 8) also asks when the name already exists.
 
@@ -218,14 +223,15 @@ The button works only for things deployed **from this window**, while logged in 
 | `lib\` | Dashboard, keyboard menu, project templates (`lib\templates`) |
 | `my-workers\` | **Folder where your projects are saved** |
 
-**Documents (same folder, both MD and PDF):**
+**Documents (same folder):**
 
 | Doc | Content |
 |---|---|
-| `README.md` / `README.pdf` | Korean summary |
-| `쉬운-사용법.md` / `쉬운-사용법.pdf` | Korean detailed guide |
-| `README.en.md` / `README.en.pdf` | English summary |
-| `GUIDE.en.md` / `GUIDE.en.pdf` | English detailed guide (this doc) |
+| `README.md` | Korean full description |
+| `쉬운-사용법.md` | Korean step-by-step guide |
+| `README.en.md` | English full description |
+| `GUIDE.en.md` | English step-by-step guide (this doc) |
+| `TEMPLATE-PERMISSION.txt` | Extra permission for results made from the templates |
 | `LICENSE` | Full license (Apache-2.0) |
 | `NOTICE` | Third-party & trademark notices |
 
@@ -267,6 +273,7 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 | No file found to edit | Open it yourself with **폴더** |
 | The account differs from the one used to deploy | Log in to that account, or pick it in the window |
 | No **인터넷에서 내리기** button | It shows only for things deployed from this window; otherwise use `RUN.bat` 12 |
+| "Record file could not be saved" **(after v1.1.0)** | Check that `my-workers\.published.json` is not read-only |
 | `address already in use` | Press **x** in the other preview window |
 | `EPERM` / permission | Move the kit folder **outside OneDrive** |
 | Blue "Windows protected your PC" | See **0.5 Unblock** → "More info → Run anyway" |
@@ -300,19 +307,20 @@ Most issues are solved by **① close the black window and reopen → ② run `I
 > These are the exact rights. Please read before any commercial use. (Full text: [LICENSE](./LICENSE), [NOTICE](./NOTICE))
 
 ### 12-1. This kit (the part we made)
-- **Apache License 2.0** — © 2026 SoDam AI Studio.
+- **Apache License 2.0** (`Apache-2.0`) — © 2026-2027 SoDam AI Studio.
 - **Commercial use, modification, and redistribution are all allowed**, provided you follow Apache-2.0:
   - (a) include a copy of the **LICENSE**
   - (b) **state that you changed** any modified files
   - (c) keep existing **copyright / trademark / attribution notices**
   - (d) include the **NOTICE** file
+- **Projects you create** from the `lib\templates` examples carry none of these conditions ([TEMPLATE-PERMISSION.txt](./TEMPLATE-PERMISSION.txt)).
 
 ### 12-2. Wrangler (made by Cloudflare)
 - **MIT OR Apache-2.0** (per the npm registry, verified).
 - This kit **does not bundle or redistribute** Wrangler. Installing downloads it **directly from the official npm registry to your PC**. (So no Cloudflare code ships inside the kit.)
 
 ### 12-3. Node.js
-- You install it separately; it follows Node.js's own license (https://nodejs.org/).
+- It is not bundled. The install button or `INSTALL.bat` downloads it from official sources; it follows Node.js's own license (https://nodejs.org/).
 
 ### 12-4. Trademarks (important)
 - "Cloudflare", "Workers", and "Wrangler" are **trademarks of Cloudflare, Inc.**

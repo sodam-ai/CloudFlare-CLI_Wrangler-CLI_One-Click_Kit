@@ -1,184 +1,763 @@
-# Cloudflare Wrangler One-Click Kit
+# One-Click Kit for Cloudflare® Wrangler
 
-A beginner-friendly toolset that lets you use Cloudflare's free server feature (**Workers**)
-**without knowing any commands**. No complex setup — just **double-click one file**.
+[한국어](./README.md) | **English**
 
-> **Wrangler** is Cloudflare's official command-line tool. This kit wraps it with a guided
-> menu (Korean + English) so first-time users can run it safely. No prior computer or
-> command-line experience needed — just press the numbers the screen tells you.
+A Windows helper that lets you publish your own small program or web page to the internet **without knowing any commands**.
+Double-click one file (`시작하기.bat` or `START.bat`), a window opens with Korean labels, and you just press buttons.
 
-🇰🇷 **한국어:** **[README.md](./README.md)** 와 **[쉬운-사용법.md](./쉬운-사용법.md)** 참고.
+> This is an **unofficial, independently made tool**. It is not made, sponsored or endorsed by Cloudflare, Inc.
+
+![Dashboard window. Node.js, Wrangler and login status on top, the project list and its buttons in the middle](docs/images/dashboard-published.png)
+
+*The screen above was captured with sample data (`you@example.com` and `example.workers.dev` are fake values).*
+
+**About the marker:** items marked **(after v1.1.0)** are not yet in the ZIP of the latest release, `v1.1.0`.
 
 ---
 
 ## Table of Contents
 
-1. [What is this?](#1-what-is-this)
-2. [Prerequisites (what you need)](#2-prerequisites-what-you-need)
-3. [Download + Unblock](#3-download--unblock)
-4. [Quick Start (5 minutes)](#4-quick-start-5-minutes)
-5. [Files & folders](#5-files--folders)
-6. [Where the docs are](#6-where-the-docs-are)
-7. [Common menu items & commands](#7-common-menu-items--commands)
-8. [Troubleshooting (summary)](#8-troubleshooting-summary)
-9. [Safety & privacy](#9-safety--privacy)
-10. [License · Copyright · Commercial use](#10-license--copyright--commercial-use)
+**For first-time users**
 
-Full step-by-step details are in **[GUIDE.en.md](./GUIDE.en.md)** (beginner guide).
+1. [About the project](#1-about-the-project)
+2. [Main features](#2-main-features)
+3. [Prerequisites and required programs](#3-prerequisites-and-required-programs)
+4. [Download](#4-download)
+5. [Install](#5-install)
+6. [Quick start](#6-quick-start)
+7. [How to run](#7-how-to-run)
+8. [Configuration](#8-configuration)
+9. [How to use](#9-how-to-use)
+10. [How it works](#10-how-it-works)
+11. [Commands](#11-commands)
+12. [Workflows](#12-workflows)
+13. [Problems and fixes](#13-problems-and-fixes)
+14. [FAQ](#14-faq)
+15. [Update and remove](#15-update-and-remove)
 
----
+**For the curious · developers · administrators**
 
-## 1. What is this?
-
-- **Cloudflare** = a company that rents out servers worldwide, with a generous **free tier**.
-- **Workers** = tiny programs that run on those servers (e.g. a simple website or API).
-- **Wrangler** = the **command-line tool** that builds and publishes Workers.
-- **This kit** = a helper that turns Wrangler into a **click-a-button** window (screen text is in Korean).
-
-What you can do: Log in → make a tiny program → preview it on your PC → **publish it to a real internet address**.
-
----
-
-## 2. Prerequisites (what you need)
-
-| Item | Description | How |
-|---|---|---|
-| **Windows PC** | Windows 10 or 11 | The PC you already use |
-| **Internet** | Needed for install, login, deploy | Wi-Fi / LAN |
-| **Cloudflare account** | Free sign-up | https://dash.cloudflare.com/sign-up (email is enough) |
-| **Web browser** | The login window opens here | Edge/Chrome (already installed) |
-| **Node.js** (22.19+) | The part Wrangler runs on | **Install button** in the window, or `INSTALL.bat` |
-
-> So the only thing you prepare yourself is a **free Cloudflare account**. The kit does the rest.
+16. [Architecture](#16-architecture)
+17. [Security and data flow](#17-security-and-data-flow)
+18. [Files and documents](#18-files-and-documents)
+19. [Test · build · release](#19-test--build--release)
+20. [Change summary](#20-change-summary)
+21. [Legal · copyright · license · commercial use](#21-legal--copyright--license--commercial-use)
 
 ---
 
-## 3. Download + Unblock
+## 1. About the project
 
-Files downloaded from the internet (GitHub, etc.) may be **locked** by Windows for safety. You only need to unlock **once**.
+First, the unfamiliar words in plain language.
 
-1. **If you got a ZIP:** Right-click the ZIP → **Properties** → check **"Unblock"** at the bottom → **OK** → then extract.
-2. **If a blue "Windows protected your PC" popup appears:** Click **"More info"** → **"Run anyway"**.
-   (Not malware — it appears because the publisher isn't yet registered with Microsoft.)
-3. Keep the folder somewhere easy like the **Desktop**. Fewer spaces/non-ASCII characters in the path means fewer problems.
-
----
-
-## 4. Quick Start (5 minutes)
-
-**Double-click `START.bat`** (`시작하기.bat` is the same). The **dashboard window** opens and its "what to do now" box points to the next button.
-
-```
- (install if needed) → log in → create → edit → preview on PC → deploy
-```
-
-You end with an address like **`https://...workers.dev`**. Secret files in the public folder block the deploy, and an existing name is never overwritten without asking. What you deployed from the window can be taken down again with **인터넷에서 내리기** (you type the name, then answer y in a black window; it cannot be undone).
-
-If a window cannot be opened, a keyboard menu opens in the black window instead.
-
----
-
-## 5. Files & folders
-
-| Name | What it does | When |
-|---|---|---|
-| **START.bat** / **시작하기.bat** | Opens the dashboard window (recommended) | Always |
-| **INSTALL.bat** | Installs Wrangler (+Node.js auto) | Once, at the start |
-| **RUN.bat** | Full menu (21 items: KV·D1·R2…, EN+KR) | Once comfortable |
-| **UNINSTALL.bat** | Safely removes the tool | When removing |
-| `lib\` | Dashboard, keyboard menu, project templates | (automatic) |
-| `my-workers\` | **Where your projects are saved** | (auto-created) |
-
-> In daily use, just remember **`START.bat`**. The full menu (RUN.bat) and removal are under "도구" (tools) in the window.
-
----
-
-## 6. Where the docs are
-
-| Doc | Content | Format |
-|---|---|---|
-| **README.md** | Korean summary | MD / PDF |
-| **쉬운-사용법.md** | Korean detailed guide | MD / PDF |
-| **README.en.md** | This document — English summary | MD / PDF |
-| **GUIDE.en.md** | English detailed guide | MD / PDF |
-| **LICENSE** | Full license text (Apache-2.0) | text |
-| **NOTICE** | Third-party & trademark notices | text |
-
-Each PDF has the same name with a `.pdf` extension, in the same folder. **MD and PDF content are identical.**
-
----
-
-## 7. Common buttons & commands
-
-| Button | Actual Wrangler command |
+| Word | Plain meaning |
 |---|---|
-| 로그인하기 (log in) | `wrangler login` |
-| 만들기 (create) | Copies a template from the kit (nothing downloaded) |
-| 고치기 (edit) | Opens the file in Notepad |
-| 내 PC에서 보기 (preview) | `wrangler dev` |
-| 연습 (dry run) | `wrangler deploy --dry-run` |
-| 인터넷에 올리기 (deploy) | `wrangler deploy --strict` |
-| 기록 (history) | `wrangler deployments list` |
-| 인터넷에서 내리기 (take down) | `wrangler delete <deployed name>` |
-| 로그아웃 (log out) | `wrangler logout` |
+| **Cloudflare** | A company that rents out servers worldwide. Some usage is free |
+| **Workers** | A small program or web page that runs on those servers |
+| **Wrangler** | Cloudflare's official command-line tool for making and publishing Workers |
+| **Node.js** | The base program Wrangler needs in order to run |
+| **Deploy (publish)** | Sending files on your PC so they can be seen at an internet address |
+| **Black window** | The Windows command window where you type text |
+| **This kit** | A helper that turns Wrangler into buttons in a window with Korean text |
 
-> KV, D1, R2, secrets, Pages, rollback and deleting things not deployed from the window are under **"전체 메뉴 (검은 창)"** (full menu). See **[GUIDE.en.md](./GUIDE.en.md)**.
+**Who it is for:** people who have never coded, people who find commands daunting, and anyone who wants to show a simple page or small program at an internet address.
 
----
+**What it does not do:** it does not design your website for you, and it has no payment or sign-up features.
 
-## 8. Troubleshooting (summary)
+## 2. Main features
 
-Most issues are solved by **① close the black window and reopen → ② run `INSTALL.bat` again → ③ restart the PC**.
-
-| Symptom | Fix |
+| Feature | What it does |
 |---|---|
-| Node.js missing or too old | **Node.js 설치** button, or the newest LTS from nodejs.org |
-| Not logged in | **로그인하기** → Allow in the browser |
-| No workers.dev address yet | **Cloudflare 화면 열기** → deploy again |
-| Window does not open | Check Edge/Chrome. The keyboard menu works too |
+| Dashboard window | Install · log in · create · edit · preview · deploy · history · take down · remove, all with buttons |
+| Two templates | **Hello program** (a program that returns text), **web page** (a single page) |
+| Checks before publishing | Secret files, overwriting an existing name, account, commands written in the config |
+| Take down | Only things published from the window, only with the same account, only after you type the name |
+| Black-window menus | An arrow-key menu for PCs that cannot open the window, and a 21-item menu for advanced tasks |
 
-More cases are in the "Troubleshooting" table of **[GUIDE.en.md](./GUIDE.en.md)**.
+## 3. Prerequisites and required programs
+
+### 3-1. Your computer
+
+| Item | Details |
+|---|---|
+| Operating system | **Windows 11**. It is the only Windows version the official Wrangler documentation lists as supported. Windows 10 is not on that list and was not checked with this kit |
+| macOS · Linux | Not supported by this kit (it is built with `.bat` and PowerShell) |
+| Hardware | The kit sets no minimum specification of its own. Minimum requirements have not been measured |
+| Internet | Needed to install, log in and publish |
+
+### 3-2. Required
+
+| What you need | Version | How to get it | Official address |
+|---|---|---|---|
+| Cloudflare account | - | Sign up yourself (there is a free plan) | https://dash.cloudflare.com/sign-up |
+| Windows PowerShell | 5.1 | Already included in Windows 11 | - |
+| Node.js | **22.19 or newer** | **Node.js 설치** (install Node.js) button in the window | https://nodejs.org/en/download |
+| Wrangler | Latest at install time | **Wrangler 설치** (install Wrangler) button | https://developers.cloudflare.com/workers/wrangler/install-and-update/ |
+| Web browser | - | Used for login and for viewing results | - |
+
+> The only thing you must do **yourself** is **sign up at Cloudflare**. Node.js and Wrangler are installed with buttons.
+
+### 3-3. Optional
+
+| Optional item | Why | Without it |
+|---|---|---|
+| Microsoft Edge or Google Chrome | Shows the dashboard **window** | The arrow-key menu in the black window opens instead |
+| winget (Windows package installer) | Used by `INSTALL.bat` to install Node.js | The Node.js download page opens |
+| Git | To clone the code or develop | Download the ZIP instead |
+| Your own domain | To use your own address instead of `workers.dev` | Keep using the `workers.dev` address |
+
+### 3-4. Does it cost money?
+
+The kit, Node.js and Wrangler are free open source. The Cloudflare service has a **free plan** and charges for heavier use.
+The figures below were **checked in the official documentation on 2027-01-01** and Cloudflare may change them.
+
+| Free plan item | Limit |
+|---|---|
+| Program requests | 100,000 per day |
+| Requests for static assets (web page files) | Free and unlimited |
+| Program processing time | 10 ms of CPU per request |
+| Workers per account | 100 |
+| Static files per version / size per file | 20,000 / 25 MiB |
+
+The paid plan has a **minimum charge of 5 US dollars per month** per account. Your own domain costs extra.
+Latest values: [pricing](https://developers.cloudflare.com/workers/platform/pricing/) · [limits](https://developers.cloudflare.com/workers/platform/limits/)
+
+## 4. Download
+
+1. Open the **[latest release page](https://github.com/sodam-ai/CloudFlare-CLI_Wrangler-CLI_One-Click_Kit/releases/latest)** in a web browser.
+2. Click **Source code (zip)** near the bottom.
+3. **Right-click** the downloaded ZIP file → **Properties**.
+4. If there is an **Unblock** checkbox at the bottom, check it and press **OK**.
+5. **Right-click** the ZIP → **Extract All**. Choose an easy place such as the **Desktop**.
+
+**Expected result:** the folder contains `시작하기.bat`, `README.md` and a `lib` folder.
+
+Developers may clone with Git instead (optional):
+
+```text
+git clone https://github.com/sodam-ai/CloudFlare-CLI_Wrangler-CLI_One-Click_Kit.git
+```
+
+## 5. Install
+
+The kit itself **needs no installation**; use it straight from the extracted folder. What gets installed is Node.js and Wrangler.
+
+### Way A — in the dashboard window (recommended)
+
+1. Double-click `START.bat` (same as `시작하기.bat`). If a blue **"Windows protected your PC"** screen appears, press **More info → Run anyway**.
+2. If the **지금 할 일** (what to do now) box shows **Node.js 설치**, press it. The button does not appear if Node.js is already there.
+3. Then press **Wrangler 설치**.
+
+**Expected result:** two of the boxes at the top show `설치됨 v...` (installed). It may take 1–3 minutes.
+
+### Way B — in the black window
+
+Double-click `INSTALL.bat`. After four steps you should see **ALL DONE**, and the dashboard window opens.
+If Node.js is missing, `INSTALL.bat` tries to install it with **winget** and **automatically accepts** winget's agreement prompts. If you do not want that, use Way A or install from nodejs.org yourself.
+
+### Where things are installed
+
+| Item | Location | Administrator rights |
+|---|---|---|
+| Node.js (window button) | Under `%LOCALAPPDATA%\Programs\node-portable`, added only to your account's PATH | Not needed |
+| Node.js (`INSTALL.bat`, winget) | The default location of the Node.js installer | Windows may ask |
+| Wrangler | npm global folder (check with `npm config get prefix`) | Usually not needed |
+| Your projects | `my-workers\` inside the kit folder | Not needed |
+
+> `%LOCALAPPDATA%` is Windows shorthand for a folder belonging to your account. Paste it into the File Explorer address bar to open it.
+
+The window button downloads a file (about 30 MB) from nodejs.org, checks its **SHA-256 value** (a fingerprint showing the file was not altered) and then unpacks it. If an **old Node.js** is already installed for the whole PC, it is not replaced automatically; you are told to update it yourself.
+
+## 6. Quick start
+
+Once installation is done, press these in order.
+
+| Step | Do this | Expected result |
+|---|---|---|
+| 1 | Double-click `START.bat` | The dashboard window opens |
+| 2 | **로그인하기** (log in) → **Allow** in the browser → **로그인했어요 (다시 확인)** (I logged in) in the window | Your e-mail appears in the login box |
+| 3 | Under **새로 만들기** (create new) choose `웹페이지` (web page), type `my-first-page` → **만들기** (create) | `my-first-page` appears in the list |
+| 4 | **고치기** (edit) → change the text in Notepad and press `Ctrl+S` | Saved |
+| 5 | **내 PC에서 보기** (preview on my PC) → press `b` in the black window | Your page opens in the browser; press `x` to stop |
+| 6 | **인터넷에 올리기** (publish) → check the file list → **올리기** (publish) | `올렸어요! 주소: https://....workers.dev` |
+
+![Screen before logging in. The what-to-do-now box has a log-in button](docs/images/dashboard-login.png)
+
+An account publishing for the first time must create a `workers.dev` address once. If you are told so, press **Cloudflare 화면 열기** (open Cloudflare) and publish again.
+
+## 7. How to run
+
+Everything is started by **opening the kit folder in File Explorer and double-clicking**. No commands to type.
+
+| File | What opens | When | Needed first |
+|---|---|---|---|
+| `시작하기.bat` | Dashboard window | **Everyday** | Nothing |
+| `START.bat` | Exactly the same (English name) | Everyday | Nothing |
+| `INSTALL.bat` | Black-window installer | To install from the black window | Nothing |
+| `RUN.bat` | Full 21-item menu | Advanced features | Node.js, Wrangler |
+| `UNINSTALL.bat` | Removal | When removing | Node.js, npm |
+
+- **Closing the window ends it.** A job in progress is finished first.
+- If the window cannot open (no Edge or Chrome, or it does not appear within 30 seconds), the **arrow-key menu** opens in the black window. Use `↑` `↓` and `Enter`, or a number key. Close with `Q` or `0`.
+
+## 8. Configuration
+
+At first there is **nothing to configure**. Read on only if you want to change something.
+
+### 8-1. Project config file
+
+Each project has `my-workers\<name>\wrangler.jsonc`. Find it with the **폴더** (folder) button and open it in Notepad.
+
+| Key | Meaning | Example |
+|---|---|---|
+| `name` | First part of the internet address | `"my-first-page"` |
+| `main` | Starting file of the program | `"src/index.js"` |
+| `compatibility_date` | Reference date for Cloudflare behavior | `"2026-12-01"` |
+| `assets.directory` | Folder with the files to publish (web page) | `"./public"` |
+
+- Names allow **lower-case letters, digits and hyphens**, up to 63 characters, starting and ending with a letter or digit. Windows reserved names such as `con`, `nul`, `com1` are refused.
+- Keep **only one** config file per project (one of `wrangler.json`, `wrangler.jsonc`, `wrangler.toml`).
+- `account_id`, domain connection (`custom_domain` in `routes`) and a pre-deploy command (`build.command`) are for experienced users. The window asks first or stops.
+
+### 8-2. Environment variables
+
+**There are no environment variables you need to set.** You log in through the browser.
+
+| What the kit does for you | Why |
+|---|---|
+| `WRANGLER_SEND_METRICS=false` | Turns off usage statistics |
+| Clears `CLOUDFLARE_ENV` | So a different config section is not published than the one checked |
+| Sets `CLOUDFLARE_ACCOUNT_ID` | With several accounts, only the chosen one is used |
+
+If a `.env` file in the project folder has values starting with `CLOUDFLARE_`, `CF_` or `WRANGLER_`, what gets published could differ from what was checked, so **the window stops**.
+
+## 9. How to use
+
+### 9-1. Parts of the window
+
+| Part | What it does |
+|---|---|
+| Three boxes on top | Node.js · Wrangler · login status |
+| **지금 할 일** (what to do now) | Shows the next button. Choose the account here if you have several |
+| **내 프로젝트** (my projects) | Buttons per project, and creating a new one |
+| **도구** (tools) | Update, open folder, Cloudflare site, full menu, log out, remove |
+
+### 9-2. Project buttons
+
+| Button | What it does | Login needed |
+|---|---|---|
+| **고치기** (edit) | Opens the file in Notepad (`public\index.html` for a web page, `src\index.js` for a program) | No |
+| **내 PC에서 보기** (preview) | Preview in a black window (`b` opens, `x` stops) | No |
+| **연습** (dry run) | Checks for problems without publishing | No |
+| **인터넷에 올리기** (publish) | Shows the files to be published, then publishes | Yes |
+| **기록** (history) | Past deployments | Yes |
+| **사이트 열기** (open site) | Opens the published address (shown only once published) | No |
+| **폴더** (folder) | Opens the project folder | No |
+| **인터넷에서 내리기** (take down) | Deletes it from Cloudflare (shown only for things published from the window) | Yes |
+
+### 9-3. What the window protects you from
+
+![Publish confirmation box listing the files that become public, with a publish button](docs/images/publish-confirm.png)
+
+| Situation | What the window does |
+|---|---|
+| A secret file such as `.env` or `.pem` in the public folder | Does not publish and shows the file names |
+| The same name already exists in your account | Asks before overwriting |
+| The config has a pre-deploy command | Shows the command and asks for consent |
+| The config connects a domain **(after v1.1.0)** | Shows the domain and asks for consent |
+| The public folder is outside the project **(after v1.1.0)** | Does not publish; also asks before previewing on your PC |
+| Preview would touch real data or outside code **(after v1.1.0)** | Shows what it would touch and asks for consent |
+| You are confirmed to be logged out **(after v1.1.0)** | Refuses publishing and history |
+
+> **Caution:** the secret-file check looks at **file names**, and only in the **public folder**. It cannot find a password written inside your program code. Never write passwords or keys in code.
+
+### 9-4. Taking it down
+
+![Take-down confirmation box. The take-down button works only after the name is typed exactly](docs/images/take-down.png)
+
+1. Press **인터넷에서 내리기** on the project.
+2. **Type the name exactly** as shown and press **내리기** (take down).
+3. A **black window** asks `Are you sure you want to delete ...?`. Press `y` to delete or `n` to stop. **Pressing Enter alone means yes.**
+4. If it says `currently in use by other Workers`, another program depends on it. Press `n`.
+5. Close the black window and press **지워졌는지 확인** (check it is gone).
+
+**This cannot be undone.** The files on your PC stay.
+
+### 9-5. Arrow-key menu in the black window
+
+| Number | Menu |
+|---|---|
+| 1 · 2 · 3 | Check version · Log in · My account |
+| 4 · 5 · 6 | New project · Test on my PC · Deploy |
+| 7 · 8 · 9 · 0 | Log out · Full menu (`RUN.bat`) · Remove tool · Close |
+
+If Node.js or Wrangler is missing, only the entries needed to install them are shown.
+
+## 10. How it works
+
+1. `시작하기.bat` calls `lib\open_dashboard.ps1`.
+2. That starts a small server, `lib\cf_server.ps1`, at an address **reachable only from your own PC** (`127.0.0.1`).
+3. Edge (or Chrome if there is no Edge) opens that address as an app window, using a **temporary profile** separate from your normal browser.
+4. When you press a button, the server runs the **real Wrangler command** for you.
+5. After a successful publish the address is noted in `my-workers\.published.json`.
+6. Closing the window stops the server and deletes the temporary work folder.
+
+## 11. Commands
+
+You do not have to type any. This table shows what the buttons do behind the scenes.
+
+| Window button | Command that runs |
+|---|---|
+| Install · update Wrangler | `npm install -g wrangler@latest` |
+| Log in / log out | `wrangler login` / `wrangler logout` |
+| Check login status | `wrangler whoami --json` |
+| Create | Copies a template from the kit into `my-workers` (nothing is downloaded) |
+| Preview on my PC | `wrangler dev --config <config file>` |
+| Dry run | `wrangler deploy --dry-run --config <config file>` |
+| Publish | `wrangler deploy --strict --config <config file>` |
+| History | `wrangler deployments list --name <name>` |
+| Take down | `wrangler delete <published name>` |
+| Remove Wrangler | `npm uninstall -g wrangler` |
+
+### Full menu (`RUN.bat`, 21 items)
+
+Double-click `RUN.bat`, or press **전체 메뉴 (검은 창)** (full menu) in the window, then type a number and press Enter.
+
+| No. | Meaning | No. | Meaning |
+|---|---|---|---|
+| 1 | Check version | 12 | Delete a Worker (cannot be undone) |
+| 2 | Update to the newest version | 13 | KV storage tools |
+| 3 | Log in | 14 | D1 database tools |
+| 4 | Log out | 15 | R2 file storage tools |
+| 5 | Show my account | 16 | Secret value tools |
+| 6 | New project | 17 | Pages tools |
+| 7 | Test on my PC | 18 | Type your own command |
+| 8 | Publish | 19 | Wrangler help |
+| 9 | Past deployments | 20 | Open the Cloudflare website |
+| 10 | Roll back to an older deployment | 21 | Show tool versions |
+| 11 | Watch live logs | 0 | Exit |
+
+> **Important:** the kit's safety checks exist only on **7 (test) and 8 (publish)**. Items 9–18 run Wrangler as is. Check the account and name carefully before using 12 (delete) and 18 (your own command).
+
+## 12. Workflows
+
+The pictures below are diagrams written in a text format called **Mermaid**. They show as pictures on the GitHub website, and as text (code) in programs that do not support it, such as Notepad. In that case read the table under each picture; the content is the same.
+
+### 12-1. Diagram ① Start and install
+
+What happens after you press `시작하기.bat`.
+
+```mermaid
+flowchart TD
+    A["Double-click the start file"] --> B{"Can the window open?"}
+    B -->|"Yes"| C["Dashboard window"]
+    B -->|"No"| D["Arrow-key menu in black window"]
+    C --> E{"Node.js 22.19 or newer?"}
+    E -->|"No"| F["Install Node.js"]
+    E -->|"Yes"| G{"Is Wrangler there?"}
+    F --> G
+    G -->|"No"| H["Install Wrangler"]
+    G -->|"Yes"| I["Check login status"]
+    H --> I
+```
+
+| Step | Condition | Next |
+|---|---|---|
+| Double-click | Dashboard if a window can open, otherwise the arrow-key menu | |
+| Check Node.js | Install if missing or older than 22.19 | Check Wrangler |
+| Check Wrangler | Install if missing | Check login status |
+
+### 12-2. Diagram ② Make and publish
+
+The usual order from logging in to taking down.
+
+```mermaid
+flowchart TD
+    A["Log in"] --> B["Create new"]
+    B --> C["Edit"]
+    C --> D["Preview on my PC"]
+    D --> E{"Happy with it?"}
+    E -->|"No"| C
+    E -->|"Yes"| F["Publish"]
+    F --> G["Open the site"]
+    G -->|"Change it"| C
+    G -->|"Stop sharing"| H["Take down"]
+```
+
+| Order | What you do |
+|---|---|
+| 1 → 2 → 3 → 4 | Log in, create, edit, preview |
+| If not happy | Go back to edit |
+| 5 → 6 | Publish and check the site |
+| Afterwards | To change, start again from edit; to stop sharing, take down |
+
+### 12-3. Diagram ③ Checks before publishing
+
+When you press **publish**, the kit checks step by step and stops or asks if something is wrong.
+
+```mermaid
+flowchart TD
+    A["Press publish"] --> B{"Are config and folder safe?"}
+    B -->|"No"| X["Stop and show why"]
+    B -->|"Yes"| C["Review file list and domains"]
+    C --> D["Check the account again"]
+    D --> E{"Is there a pre-deploy command?"}
+    E -->|"Yes"| F["Ask consent to run it"]
+    E -->|"No"| G{"Any secret files?"}
+    F --> G
+    G -->|"Yes"| X
+    G -->|"No"| H{"Does the name already exist?"}
+    H -->|"Yes or unknown"| I["Ask before overwriting"]
+    H -->|"No"| J["Run publish"]
+    I -->|"Agreed"| J
+    J --> K["Record the address"]
+```
+
+| Order | Check | If it fails |
+|---|---|---|
+| 1 | One readable config file, no overriding `.env` values, public folder inside the project and fully checked, no pre-deploy command that rebuilds the public folder | Stop |
+| 2 | List of files to be published and domains to be connected | You must confirm to continue |
+| 3 | Current login account | Stop if it cannot be checked |
+| 4 | Pre-deploy command | Ask for consent |
+| 5 | Secret files | Stop |
+| 6 | Same name (passes if your own record matches the account) | Ask before overwriting |
+
+## 13. Problems and fixes
+
+Most problems are solved by **① closing the window and the black windows → ② running `시작하기.bat` again**. If not, restart the PC.
+
+| Message · symptom | Fix |
+|---|---|
+| Blue "Windows protected your PC" | **More info → Run anyway** (shown because the publisher has no signature) |
+| Only the black menu, no window | Check Edge or Chrome. The black menu also works |
+| "Node.js needs a newer version" | **Node.js 설치** button, or the newest LTS from nodejs.org |
+| Login "could not check" (`확인 못 함`) | Check the internet, then press **다시 확인** (check again) |
+| Browser does not open during login | Copy the `http` address from the black window into the browser |
+| No `workers.dev` address yet | **Cloudflare 화면 열기** → open it once, then publish again |
+| E-mail verification needed | Click the link in the sign-up mail |
+| Secret files would be published | Move the listed files **out of** `public` |
+| More than one config file | Keep only `wrangler.jsonc` |
+| `CLOUDFLARE_` values in `.env` | Delete those lines, or use the full menu |
+| Account differs from the one used to publish | Log in to that account, or choose it |
+| No **take down** button | It appears only for things published from the window. Otherwise use `RUN.bat` 12 |
+| Record file could not be saved **(after v1.1.0)** | Check that `my-workers\.published.json` is not read-only |
+| Window lost its connection | Close it and run `시작하기.bat` again |
+| `address already in use` | Press `x` in the other preview window |
+| `EPERM` · permission error | Move the kit folder outside OneDrive |
+
+**If it still fails:** open **자세한 기록 보기** (show details) in the window. Errors of the kit itself are written to `%TEMP%\sodam-cf-kit-error.txt`. Before sharing that text to ask for help, **delete personal information such as e-mail addresses, account IDs and tokens.**
+
+## 14. FAQ
+
+**Do I need to know how to code?** No. Buttons are enough to create and publish a template. To change the content, edit the text in Notepad.
+
+**Who can see what I publish?** **Anyone** who knows the address. Do not publish anything private.
+
+**If I remove the kit, does my published site disappear?** No. It stays at Cloudflare. **Take it down first**, then remove.
+
+**Can I make several projects?** Yes. Each is saved separately inside `my-workers`.
+
+**Does the kit take my information?** The kit has no feature that sends anything to its author. See [section 17](#17-security-and-data-flow).
+
+**Can I use it in English?** The dashboard text is Korean. `RUN.bat` and `INSTALL.bat` show English and Korean together.
+
+## 15. Update and remove
+
+### Update
+
+| What | How |
+|---|---|
+| Wrangler | **도구 → Wrangler 업데이트** (tools → update Wrangler) in the window, or `RUN.bat` 2 |
+| Node.js | Newest LTS from nodejs.org. For the kit's portable Node.js, the install button fetches a new version when it is older than 22.19 |
+| The kit | Extract the new ZIP into a **new folder** and move the whole `my-workers` folder from the old one |
+
+### Remove
+
+1. To stop sharing what you published, **take it down first**.
+2. Press **도구 → Wrangler 제거** (tools → remove Wrangler) in the window (black window: `UNINSTALL.bat`, type `YES`).
+3. Choose there whether saved login information is removed too.
+
+**What stays:** Node.js (including the portable one the kit downloaded) and its PATH entry, the `my-workers` folder, and what you published to Cloudflare. Delete the kit folder yourself (move `my-workers` first if you need it).
 
 ---
 
-## 9. Safety & privacy
+## 16. Architecture
 
-- The kit installs only **Wrangler** (and **Node.js** if missing). It collects and sends nothing of its own; there are only the downloads (nodejs.org, npm) and the traffic with Cloudflare.
-- The dashboard uses an address reachable **only from your PC**. Commands run through the kit turn Wrangler usage statistics off.
-- Your Cloudflare login is stored **only on your computer** (the `.wrangler` folder).
-- Uninstalling keeps **Node.js and your projects (`my-workers`)**.
-- There are **no hardcoded secrets** (passwords/keys) inside the `.bat` files.
+The kit is a **set of scripts on your PC**. It operates no server or database of its own elsewhere.
 
----
+### 16-1. Diagram ④ Components
 
-## 10. License · Copyright · Commercial use
+Which file calls which.
 
-> These are the exact rights. Please read before any commercial use. (Full text: [LICENSE](./LICENSE), [NOTICE](./NOTICE))
+```mermaid
+flowchart TB
+    subgraph PC["My PC"]
+        BAT["Start file (.bat)"] --> OPEN["open_dashboard.ps1"]
+        OPEN --> SRV["cf_server.ps1"]
+        UI["dashboard.html (Edge or Chrome)"] <--> SRV
+        SRV --> CORE["cf_core.ps1"]
+        SRV --> CON["console_task.ps1"]
+        CORE --> CFG["read_config.js"]
+        SRV --> WR["Wrangler (Node.js)"]
+        CON --> WR
+        CORE --> DATA[("my-workers")]
+        BAT -.->|"if no window"| MENU["start.ps1"]
+        RUN["RUN.bat"] --> CHK["check_deploy.ps1"]
+        CHK --> CORE
+        MENU --> CHK
+        MENU --> WR
+        RUN --> WR
+    end
+    subgraph NET["Internet"]
+        CF["Cloudflare"]
+        NPM["npm registry"]
+        NODE["nodejs.org"]
+    end
+    WR --> CF
+    SRV -->|"when installing"| NPM
+    SRV -->|"when installing"| NODE
+```
 
-**This kit (the part we made)**
-- License: **Apache License 2.0** — © 2026 SoDam AI Studio.
-- **Commercial use, modification, and redistribution are all allowed**, provided you follow Apache-2.0:
-  (a) include a copy of the **LICENSE**, (b) **state changes** to modified files, (c) keep existing **copyright/trademark/attribution notices**, (d) include the **NOTICE**.
+| Component | Role |
+|---|---|
+| `open_dashboard.ps1` | Finds a browser and starts the server hidden; falls back to the black menu |
+| `cf_server.ps1` | Local-only server: checks requests, runs safety checks, runs Wrangler |
+| `dashboard.html` | The screen shown in the window |
+| `cf_core.ps1` | Rules shared by window and black window (names, secret files, records) |
+| `read_config.js` | Reads the config file using Wrangler's own config reader |
+| `console_task.ps1` | Tasks a person must watch (login, preview, delete) |
+| `start.ps1` · `RUN.bat` · `check_deploy.ps1` | Black-window menus and the pre-publish check |
+| `install_node.ps1` | Downloads Node.js from nodejs.org |
+| `my-workers` | Your projects and the publish record |
 
-**Wrangler (made by Cloudflare)**
-- License: **MIT OR Apache-2.0** (per the npm registry, verified).
-- This kit **does not bundle or redistribute** Wrangler. Installing downloads it **directly from the official npm registry to your PC**.
+## 17. Security and data flow
 
-**Trademarks (important)**
-- "Cloudflare", "Workers", and "Wrangler" are **trademarks of Cloudflare, Inc.**
-- This kit is an **unofficial, independent helper** and is **not affiliated with, endorsed, or sponsored by** Cloudflare, Inc. (stated in NOTICE)
+### 17-1. Diagram ⑤ Where data goes when you publish
 
-**Commercial use — must know**
-- Using **the kit itself** commercially is free (Apache-2.0).
-- However, **using the Cloudflare service** is governed by **Cloudflare's terms** (Self-Serve Subscription Agreement / Terms of Service), and **you contract directly with Cloudflare**.
-- Going beyond the free tier may **incur charges**. Check usage and fees in the Cloudflare dashboard.
+Who receives what after you press the button.
 
-**Disclaimer (no warranty)**
-- This kit is provided **"AS IS"** with **no warranty of any kind**.
-- The author is **not liable** for data loss, charges, or service interruptions. (Apache-2.0 §7–8)
-- Always back up before important work, and check Cloudflare's pricing and terms yourself.
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as Dashboard window
+    participant S as Local server
+    participant R as Wrangler
+    participant C as Cloudflare
+    U->>W: Press publish
+    W->>S: Check request (with token)
+    S->>S: Check config and folder
+    S-->>W: List of files to publish
+    U->>W: Confirm the list
+    W->>S: Account check and publish request
+    S->>R: Check account
+    R->>C: Ask about login
+    C-->>R: Account
+    S->>S: Check for secret files
+    S->>R: Check the name (when needed)
+    R->>C: Look up the name
+    C-->>R: Exists or not
+    S->>R: Run publish
+    R->>C: Send files
+    C-->>R: Address and result
+    R-->>S: Result file
+    S-->>W: Show the address
+```
 
----
+In words: ① the window asks for a check, and the server inspects the config and folder and returns the file list. ② After you confirm, the server checks the account through Wrangler. ③ It checks for secret files and, when needed, whether the name exists. ④ Finally Wrangler sends the files to Cloudflare and gets the address back. **Wrangler is what sends to Cloudflare**; there is no server of the kit's author in between.
 
-This kit is a Korean/English helper for **Cloudflare Wrangler**.
-To start, double-click **`START.bat`**.
+### 17-2. What is exchanged with the internet
+
+| With | When | What |
+|---|---|---|
+| Cloudflare | Log in, check, publish, take down | Login information, the files and settings you publish |
+| npm registry | Installing · updating Wrangler | Downloading Wrangler |
+| nodejs.org | Installing Node.js | Downloading Node.js |
+| winget sources | Installing Node.js with `INSTALL.bat` | Downloading Node.js |
+
+### 17-3. What is stored on your PC
+
+| Item | Location | Note |
+|---|---|---|
+| Projects | `my-workers\` in the kit | Excluded by `.gitignore` |
+| Publish record | `my-workers\.published.json` | Name, address, time, account ID |
+| Record backups **(after v1.1.0)** | `.published.json.bak`, `.broken` | Used if the record gets damaged |
+| Cloudflare login | Wrangler's `.wrangler` folder (inside your account folder) | Wrangler's default is an **unencrypted file**. Never give it to anyone |
+| Temporary work files | `%TEMP%\sodam-cf-kit-...` | Deleted when the window closes |
+| Error log | `%TEMP%\sodam-cf-kit-error.txt` | Only when an error happens |
+
+### 17-4. Safeguards
+
+- The server opens only on `127.0.0.1`, so **other computers cannot connect**.
+- Every request is checked for a **one-time token** and the address (Host).
+- The checked config file is the one used for publishing.
+- Deleting requires **a person to press `y`** in the black window.
+
+**What the kit cannot stop:** passwords written inside code, direct runs from `RUN.bat` 9–18, and malicious code in a project someone gave you. **Run only projects you trust.** This kit has not been audited by an outside security expert.
+
+## 18. Files and documents
+
+### 18-1. Folder structure
+
+```text
+kit folder
+├─ 시작하기.bat / START.bat      open the dashboard
+├─ INSTALL.bat · RUN.bat · UNINSTALL.bat
+├─ lib/
+│  ├─ open_dashboard.ps1 · cf_server.ps1 · dashboard.html
+│  ├─ cf_core.ps1 · read_config.js · console_task.ps1
+│  ├─ start.ps1 · new_project.ps1 · check_deploy.ps1
+│  ├─ install_node.ps1
+│  └─ templates/  (hello, site)
+├─ my-workers/                   your projects (created automatically)
+├─ docs/images/                  screen pictures used in the documents
+├─ tests/                        for development (not in the ZIP)
+└─ README.md · README.en.md · 쉬운-사용법.md · GUIDE.en.md
+   LICENSE · NOTICE · TEMPLATE-PERMISSION.txt
+```
+
+### 18-2. Documents
+
+| Document | Content |
+|---|---|
+| [README.md](./README.md) | Korean version (same content) |
+| [README.en.md](./README.en.md) | This document (English) |
+| [쉬운-사용법.md](./쉬운-사용법.md) | Step-by-step guide for beginners (Korean) |
+| [GUIDE.en.md](./GUIDE.en.md) | Step-by-step guide (English) |
+| [LICENSE](./LICENSE) | Full license text |
+| [NOTICE](./NOTICE) | Copyright and third-party notices |
+| [TEMPLATE-PERMISSION.txt](./TEMPLATE-PERMISSION.txt) | Extra permission for results made from the templates |
+
+The design record `docs/superpowers/specs` exists only in the GitHub repository, not in the ZIP.
+
+## 19. Test · build · release
+
+This section is for **developers**. Skip it if you only use the kit.
+
+### Test
+
+1. Clone the repository with Git (the ZIP has no `tests`).
+2. Have Node.js 22.19 or newer on Windows.
+3. Open PowerShell in the kit folder and run:
+
+```text
+node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs
+```
+
+**Expected result:** `fail` is `0` in the final summary. The tests use a **fake Wrangler and npm** and never touch a real account.
+`node --test tests/` (pointing at the folder) fails on some Node versions, so list the files. The tests leave `%TEMP%\cfkit-test-...` folders behind.
+
+### Build
+
+**There is no build step.** The scripts run as they are. Keep `.bat` files in CP949 (the two start files are plain-English UTF-8) with CRLF, and `.ps1` files in UTF-8 with BOM, or Korean text breaks.
+
+### Release
+
+- **Releasing the kit:** creating a GitHub release provides `Source code (zip)`. Because of `.gitattributes`, `tests/` and `docs/superpowers/` are left out of the ZIP. There is no automated deployment (CI).
+- **Publishing your project:** the **인터넷에 올리기** button in the window.
+
+## 20. Change summary
+
+Written from the Git history. Click to expand.
+
+<details>
+<summary><strong>After v1.1.0 (not yet released)</strong></summary>
+
+- The publish record is saved safely; if it is damaged or read-only, earlier records are kept and the window no longer hangs
+- Consent before connecting a domain; folders outside the project are blocked from publishing
+- Consent when "preview on my PC" would touch real data or outside code
+- Publishing and history are refused once you are confirmed logged out
+- A failed account check no longer locks account selection
+- Project names containing invisible characters are refused
+- Documents rewritten; PDF copies removed
+
+</details>
+
+<details>
+<summary><strong>v1.1.0 — 2027-01-01</strong></summary>
+
+- **Edit**: opens the file to change in Notepad
+- **Take down**: type the name, then `y` / `n` in the black window
+- Publishing from the black window also asks before overwriting the same name
+- Fix: an error message containing `10007` could be mistaken for "new name" and overwrite without asking
+
+</details>
+
+<details>
+<summary><strong>v1.0.0 — 2027-01-01</strong></summary>
+
+- First release of the dashboard window: install · log in · create · preview · dry run · publish · history · remove
+- Checks before publishing: secret files, overwrite, account, commands in the config
+- Fixes in the black-window menus
+
+</details>
+
+<details>
+<summary><strong>First version — 2026-06-19</strong></summary>
+
+- Install · run · remove `.bat` files, guide documents, Apache-2.0 license
+
+</details>
+
+## 21. Legal · copyright · license · commercial use
+
+> The following is general information, **not legal advice**. It does not guarantee legal effect or safety. Consult a lawyer before important commercial use.
+
+### 21-1. License of this kit
+
+| Item | Content |
+|---|---|
+| License | **Apache License, Version 2.0** |
+| SPDX identifier | `Apache-2.0` |
+| Copyright | Copyright 2026-2027 SoDam AI Studio |
+| Full text | [LICENSE](./LICENSE) · https://www.apache.org/licenses/LICENSE-2.0 |
+| Scope | Code, documents, screen pictures and templates in this repository |
+
+**You may:** use commercially, modify, copy and redistribute.
+
+**When redistributing you must** (section 4 of the license):
+
+1. Give a copy of `LICENSE`.
+2. Mark modified files as modified.
+3. Keep the original copyright, patent, trademark and attribution notices.
+4. Include the attribution notices from `NOTICE`.
+
+The license includes a patent grant (section 3) and **no** trademark permission (section 6).
+
+**Results made from the templates:** projects you create from the templates in `lib\templates` carry none of the above conditions (shipping the license, notices and so on). This is the extra permission in [TEMPLATE-PERMISSION.txt](./TEMPLATE-PERMISSION.txt).
+
+### 21-2. Third-party programs
+
+The kit **does not bundle or redistribute** the programs below. When you press a button or run an installer, they are downloaded directly from their official sources to your PC.
+
+| Program | License | Source |
+|---|---|---|
+| Wrangler | MIT OR Apache-2.0 | https://github.com/cloudflare/workers-sdk |
+| Sub-packages Wrangler installs with it | Each package's license | npm |
+| Node.js | Node.js license (MIT style; bundled components have their own terms) | https://github.com/nodejs/node/blob/main/LICENSE |
+| Edge · Chrome · PowerShell · winget | Each company's terms of use | Already on your PC |
+
+The window uses fonts already on your PC and ships no fonts, icons or external images. The screen pictures in the documents were captured by running this kit with sample data.
+
+### 21-3. Commercial use
+
+| Subject | Commercial use |
+|---|---|
+| This kit | Allowed under Apache-2.0 conditions |
+| Wrangler · Node.js | Under their respective licenses |
+| **Cloudflare service** | **Governed by Cloudflare's terms.** It is a contract directly between you and Cloudflare |
+
+- Terms: [Self-Serve Subscription Agreement](https://www.cloudflare.com/terms/) · Privacy: [Privacy Policy](https://www.cloudflare.com/privacypolicy/)
+- When checked on 2027-01-01, both documents announced that **updated versions take effect on 2027-01-15**.
+- A permissive license does not make the Cloudflare service free. Being public on GitHub does not by itself mean anything may be used.
+
+### 21-4. Trademarks
+
+"Cloudflare", "Cloudflare Workers" and "Wrangler" are trademarks or registered trademarks of Cloudflare, Inc. "Node.js", "Windows", "Edge" and "Chrome" are trademarks of their owners. The names are used here **to describe which tool this kit is for**. There is no affiliation, sponsorship or endorsement by Cloudflare. If you redistribute or rename this kit, follow the [Cloudflare trademark guidelines](https://www.cloudflare.com/trademark/).
+
+### 21-5. Responsibility for what you publish
+
+Whoever publishes a page or program is responsible for **copyright, likeness rights, personal data, advertising disclosures and unlawful content**. If you build a service that collects visitors' personal data, you must follow data protection laws (**expert review needed**).
+
+### 21-6. No warranty
+
+This kit is provided **AS IS** with no warranty of any kind. Limits on liability for data loss, charges, service interruption and the like follow sections 7 and 8 of the license. Back up important files first.
