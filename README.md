@@ -11,7 +11,7 @@
 
 *위 화면은 예시 데이터로 찍은 것입니다(`you@example.com`, `example.workers.dev`는 가짜 값입니다).*
 
-**기준 버전:** 이 문서는 릴리스 `v1.1.1` 을 기준으로 합니다.
+**기준 버전:** 이 문서는 릴리스 `v1.2.0` 을 기준으로 합니다.
 
 ---
 
@@ -102,7 +102,7 @@
 | 선택 항목 | 왜 | 없으면 |
 |---|---|---|
 | Microsoft Edge 또는 Google Chrome | 대시보드 **창**을 띄우는 데 사용 | 검은 창의 화살표 메뉴가 대신 열립니다 |
-| winget (Windows 앱 설치 도구) | `INSTALL.bat` 로 Node.js 를 설치할 때 사용 | Node.js 내려받기 페이지가 열립니다 |
+| winget (Windows 앱 설치 도구) | `고급\INSTALL.bat` 로 Node.js 를 설치할 때 사용 | Node.js 내려받기 페이지가 열립니다 |
 | Git | 코드를 복제하거나 개발할 때 | ZIP 으로 내려받으면 됩니다 |
 | 내 도메인 | `workers.dev` 대신 내 주소를 쓰고 싶을 때 | `workers.dev` 주소를 그대로 씁니다 |
 
@@ -152,15 +152,15 @@ git clone https://github.com/sodam-ai/CloudFlare-CLI_Wrangler-CLI_One-Click_Kit.
 
 ### 방법 B — 검은 창에서
 
-`INSTALL.bat` 를 더블클릭합니다. 4단계를 지나 **ALL DONE** 이 보이면 성공이고, 대시보드 창이 이어서 열립니다.
-Node.js 가 없으면 `INSTALL.bat` 는 **winget** 으로 설치를 시도합니다. 이때 winget 의 약관 동의 항목을 **자동으로 수락**합니다. 원하지 않으면 방법 A 를 쓰거나 nodejs.org 에서 직접 설치하세요.
+`고급\INSTALL.bat` 를 더블클릭합니다. 4단계를 지나 **ALL DONE** 이 보이면 성공이고, 대시보드 창이 이어서 열립니다.
+Node.js 가 없으면 `고급\INSTALL.bat` 는 **winget** 으로 설치를 시도합니다. 이때 winget 의 약관 동의 항목을 **자동으로 수락**합니다. 원하지 않으면 방법 A 를 쓰거나 nodejs.org 에서 직접 설치하세요.
 
 ### 어디에 설치되나
 
 | 대상 | 설치 위치 | 관리자 권한 |
 |---|---|---|
 | Node.js (창의 버튼) | `%LOCALAPPDATA%\Programs\node-portable` 아래, 내 계정의 PATH 에만 등록 | 필요 없음 |
-| Node.js (`INSTALL.bat`, winget) | Node.js 설치 프로그램의 기본 위치 | Windows 가 요청할 수 있음 |
+| Node.js (`고급\INSTALL.bat`, winget) | Node.js 설치 프로그램의 기본 위치 | Windows 가 요청할 수 있음 |
 | Wrangler | npm 전역 폴더(`npm config get prefix` 로 확인) | 보통 필요 없음 |
 | 내 프로젝트 | 키트 폴더의 `my-workers\` | 필요 없음 |
 
@@ -192,10 +192,9 @@ Node.js 가 없으면 `INSTALL.bat` 는 **winget** 으로 설치를 시도합니
 | 파일 | 열리는 것 | 언제 | 미리 필요한 것 |
 |---|---|---|---|
 | `시작하기.bat` | 대시보드 창 | **평소에** | 없음 |
-| `START.bat` | 위와 똑같음(영어 이름) | 평소에 | 없음 |
-| `INSTALL.bat` | 검은 창 설치 도우미 | 설치를 검은 창에서 할 때 | 없음 |
-| `RUN.bat` | 전체 21개 메뉴 | 고급 기능 | Node.js, Wrangler |
-| `UNINSTALL.bat` | 제거 | 지울 때 | Node.js, npm |
+| `고급\INSTALL.bat` | 검은 창 설치 도우미 | 설치를 검은 창에서 할 때 | 없음 |
+| `고급\RUN.bat` | 전체 21개 메뉴 | 고급 기능 | Node.js, Wrangler |
+| `고급\UNINSTALL.bat` | 제거 | 지울 때 | Node.js, npm |
 
 - 창을 **닫으면 끝납니다.** 작업 중에 닫으면 하던 작업은 마저 합니다.
 - 창을 못 열면(Edge·Chrome 없음, 30초 안에 안 열림) 검은 창의 **화살표 메뉴**가 대신 열립니다. `↑` `↓` 와 `Enter`, 또는 번호 키를 누릅니다. 닫기는 `Q` 또는 `0`.
@@ -293,7 +292,7 @@ Node.js 가 없으면 `INSTALL.bat` 는 **winget** 으로 설치를 시도합니
 |---|---|
 | 1 · 2 · 3 | 버전 확인 · 로그인 · 내 계정 보기 |
 | 4 · 5 · 6 | 새 프로젝트 · 내 컴퓨터에서 테스트 · 인터넷에 올리기 |
-| 7 · 8 · 9 · 0 | 로그아웃 · 전체 메뉴(`RUN.bat`) · 도구 제거 · 닫기 |
+| 7 · 8 · 9 · 0 | 로그아웃 · 전체 메뉴(`고급\RUN.bat`) · 도구 제거 · 닫기 |
 
 Node.js 나 Wrangler 가 없으면 설치에 필요한 메뉴만 보입니다.
 
@@ -325,7 +324,7 @@ Node.js 나 Wrangler 가 없으면 설치에 필요한 메뉴만 보입니다.
 
 ### 전체 메뉴 (`RUN.bat`, 21개)
 
-`RUN.bat` 를 더블클릭하거나 창의 **전체 메뉴 (검은 창)** 을 누르고, 번호를 입력한 뒤 Enter 를 누릅니다.
+`고급\RUN.bat` 를 더블클릭하거나 창의 **전체 메뉴 (검은 창)** 을 누르고, 번호를 입력한 뒤 Enter 를 누릅니다.
 
 | 번호 | 뜻 | 번호 | 뜻 |
 |---|---|---|---|
@@ -443,7 +442,7 @@ flowchart TD
 | "설정 파일이 두 개 이상" | `wrangler.jsonc` 하나만 남기기 |
 | ".env 파일에 CLOUDFLARE_ 값" | 그 줄을 지우거나 전체 메뉴 사용 |
 | "올렸던 계정과 달라요" | 올렸던 계정으로 로그인하거나 계정 선택 |
-| **내리기** 버튼이 안 보임 | 창에서 올린 것에만 보임. 그 밖은 `RUN.bat` 12 |
+| **내리기** 버튼이 안 보임 | 창에서 올린 것에만 보임. 그 밖은 `고급\RUN.bat` 12 |
 | "기록 파일을 저장하지 못했어요" | `my-workers\.published.json` 이 읽기 전용인지 확인 |
 | "창과의 연결이 끊겼어요" | 창을 닫고 `시작하기.bat` 다시 실행 |
 | `address already in use` | 다른 "내 PC에서 보기" 검은 창에서 `x` |
@@ -463,7 +462,7 @@ flowchart TD
 
 **내 정보를 키트가 가져가나요?** 키트에는 제작자에게 정보를 보내는 기능이 없습니다. 자세한 것은 [17장](#17-보안과-데이터-흐름)을 보세요.
 
-**영어로 쓸 수 있나요?** 대시보드 창의 글은 한국어입니다. `RUN.bat` 와 `INSTALL.bat` 는 영어와 한국어가 함께 나옵니다.
+**영어로 쓸 수 있나요?** 대시보드 창의 글은 한국어입니다. `고급\RUN.bat` 와 `고급\INSTALL.bat` 는 영어와 한국어가 함께 나옵니다.
 
 ## 15. 업데이트와 제거
 
@@ -471,14 +470,14 @@ flowchart TD
 
 | 대상 | 방법 |
 |---|---|
-| Wrangler | 창의 **도구 → Wrangler 업데이트** (또는 `RUN.bat` 2) |
+| Wrangler | 창의 **도구 → Wrangler 업데이트** (또는 `고급\RUN.bat` 2) |
 | Node.js | nodejs.org 의 최신 LTS. 키트의 휴대용 Node.js 는 22.19 미만일 때 설치 버튼이 새 버전을 받음 |
 | 키트 | 새 ZIP 을 **새 폴더**에 풀고, 예전 폴더의 `my-workers` 를 통째로 옮김 |
 
 ### 제거
 
 1. 올린 것을 그만 공개하려면 **먼저 내리기**를 합니다.
-2. 창의 **도구 → Wrangler 제거**를 누릅니다(검은 창은 `UNINSTALL.bat`, `YES` 입력).
+2. 창의 **도구 → Wrangler 제거**를 누릅니다(검은 창은 `고급\UNINSTALL.bat`, `YES` 입력).
 3. 저장된 로그인 정보까지 지울지 그때 고릅니다.
 
 **남는 것:** Node.js(키트가 받은 휴대용 포함)와 그 PATH 등록, `my-workers` 폴더, Cloudflare 에 올린 것. 키트 폴더는 직접 삭제하면 됩니다(`my-workers` 가 필요하면 먼저 옮기세요).
@@ -530,7 +529,7 @@ flowchart TB
 | `cf_core.ps1` | 창과 검은 창이 함께 쓰는 규칙(이름, 비밀 파일, 기록) |
 | `read_config.js` | Wrangler 의 설정 읽기 기능으로 설정 파일 해석 |
 | `console_task.ps1` | 사람이 직접 봐야 하는 일(로그인, 미리보기, 삭제) |
-| `start.ps1` · `RUN.bat` · `check_deploy.ps1` | 검은 창 메뉴와 올리기 전 확인 |
+| `start.ps1` · `고급\RUN.bat` · `check_deploy.ps1` | 검은 창 메뉴와 올리기 전 확인 |
 | `install_node.ps1` | nodejs.org 에서 Node.js 받기 |
 | `my-workers` | 내 프로젝트와 배포 기록 |
 
@@ -576,7 +575,7 @@ sequenceDiagram
 | Cloudflare | 로그인, 확인, 올리기, 내리기 | 로그인 정보, 올리는 파일과 설정 |
 | npm 저장소 | Wrangler 설치 · 업데이트 | Wrangler 내려받기 |
 | nodejs.org | Node.js 설치 | Node.js 내려받기 |
-| winget 저장소 | `INSTALL.bat` 로 Node.js 설치 | Node.js 내려받기 |
+| winget 저장소 | `고급\INSTALL.bat` 로 Node.js 설치 | Node.js 내려받기 |
 
 ### 17-3. 내 PC 에 저장되는 것
 
@@ -596,7 +595,7 @@ sequenceDiagram
 - 검사한 설정 파일을 그대로 올리기에 사용합니다.
 - 삭제는 **검은 창에서 사람이 직접** `y` 를 눌러야 합니다.
 
-**키트가 막지 못하는 것:** 코드 안에 적은 비밀번호, `RUN.bat` 9~18번의 직접 실행, 남이 준 프로젝트의 악성 코드. **믿는 프로젝트만 실행하세요.** 이 키트는 외부 보안 전문가의 감사를 받지 않았습니다.
+**키트가 막지 못하는 것:** 코드 안에 적은 비밀번호, `고급\RUN.bat` 9~18번의 직접 실행, 남이 준 프로젝트의 악성 코드. **믿는 프로젝트만 실행하세요.** 이 키트는 외부 보안 전문가의 감사를 받지 않았습니다.
 
 ## 18. 파일과 문서 위치
 
@@ -604,8 +603,9 @@ sequenceDiagram
 
 ```text
 키트 폴더
-├─ 시작하기.bat / START.bat      대시보드 열기
-├─ INSTALL.bat · RUN.bat · UNINSTALL.bat
+├─ 시작하기.bat                   대시보드 열기
+├─ 고급/                          검은 창용 (설치 · 메뉴 · 제거)
+│  └─ INSTALL.bat · RUN.bat · UNINSTALL.bat
 ├─ lib/
 │  ├─ open_dashboard.ps1 · cf_server.ps1 · dashboard.html
 │  ├─ cf_core.ps1 · read_config.js · console_task.ps1
@@ -662,6 +662,16 @@ node --test tests/core.test.mjs tests/dashboard.test.mjs tests/menu.test.mjs
 ## 20. 업데이트 내용 요약
 
 Git 기록을 바탕으로 정리했습니다. 눌러서 펼치세요.
+
+<details>
+<summary><strong>v1.2.0 — 2027-01-01</strong></summary>
+
+- 맨 위 폴더의 실행 파일을 `시작하기.bat` 하나로 정리. `INSTALL.bat`·`RUN.bat`·`UNINSTALL.bat` 은 `고급` 폴더로 옮기고 `START.bat` 은 삭제
+- 창 제목을 "원클릭 키트 for Cloudflare" 로 변경
+- 막기·묻기 기준을 한 곳으로 모아 창과 검은 창이 같게 동작
+- 컨테이너 설정의 `images` 항목 경로도 프로젝트 밖인지 확인
+
+</details>
 
 <details>
 <summary><strong>v1.1.1 — 2027-01-01</strong></summary>

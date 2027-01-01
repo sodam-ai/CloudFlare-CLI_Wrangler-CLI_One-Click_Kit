@@ -416,7 +416,7 @@ function Handle-Api($ctx, [string]$path, $req) {
             $env:Path = Get-KitFreshPath
             $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
             if ($task -ceq 'full') {
-                Start-Process -FilePath (Join-Path $kit 'RUN.bat') -WorkingDirectory $kit
+                Start-Process -FilePath (Join-Path $kit '고급\RUN.bat') -WorkingDirectory $kit
                 Send-Json $ctx @{ ok = $true }; return
             }
             if (@('login', 'dev', 'delete') -cnotcontains $task) { Send-Err $ctx 'task' 400; return }

@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Cloudflare Wrangler - Start
+title One-Click Kit for Cloudflare - Start
 REM  Opens the dashboard window. If that is not possible,
 REM  the keyboard menu (lib\start.ps1) opens instead.
 REM  ASCII only on purpose - keeps cmd safe.

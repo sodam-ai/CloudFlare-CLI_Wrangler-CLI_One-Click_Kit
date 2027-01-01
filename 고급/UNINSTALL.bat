@@ -2,15 +2,15 @@
 chcp 949 >nul
 setlocal EnableDelayedExpansion
 set "NoDefaultCurrentDirectoryInExePath=1"
-title Wrangler Toolkit - Remove
+title One-Click Kit for Cloudflare - Remove
 
 REM ==================================================
 REM   Cloudflare Wrangler - Safe Full Remove
 REM   English + Korean. CP949 + CRLF + chcp 949.
 REM ==================================================
 
-set "SCRIPT_DIR=%~dp0"
-set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+REM  이 파일은 "고급" 폴더에 있습니다. lib 과 my-workers 는 한 칸 위(키트 폴더)에 있습니다.
+for %%I in ("%~dp0..") do set "SCRIPT_DIR=%%~fI"
 cd /d "%SCRIPT_DIR%"
 
 cls

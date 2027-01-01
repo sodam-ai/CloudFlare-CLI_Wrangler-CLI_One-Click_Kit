@@ -16,7 +16,7 @@ export function makeSandbox() {
   // AppData must exist: without it PowerShell writes its cache into the current folder.
   for (const d of [kit, bin, home, work, path.join(home, 'AppData/Local'), path.join(home, 'AppData/Roaming')]) fs.mkdirSync(d, { recursive: true });
   fs.cpSync(path.join(repo, 'lib'), path.join(kit, 'lib'), { recursive: true });
-  for (const f of ['RUN.bat', 'INSTALL.bat', 'UNINSTALL.bat']) fs.copyFileSync(path.join(repo, f), path.join(kit, f));
+  fs.cpSync(path.join(repo, '고급'), path.join(kit, '고급'), { recursive: true });
   const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
   write(path.join(bin, 'wrangler.cmd'), '@node "%~dp0node_modules\\wrangler\\bin\\wrangler.js" %*\r\n');
   write(path.join(bin, 'npm.cmd'), '@node "%~dp0node_modules\\npm\\bin\\npm-cli.js" %*\r\n');
